@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>myUplink Wärmepumpe</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>myUplink Wärmepumpe</h1>
+<p class="subtitle">myUplink heat pump &middot; Vorlage <code>myUplink.js</code></p>
+<p>Liest bis zu acht Datenpunkte einer Wärmepumpe (z.&nbsp;B. NIBE, CTC) aus dem Cloud-Portal myUplink, etwa
+Außentemperatur, Vorlauf- und Rücklauftemperatur, Warmwassertemperatur oder Verdichterstatus.</p>
+
+<h2>Voraussetzungen</h2>
+<ul>
+<li>Die Wärmepumpe ist mit myUplink verbunden und im myUplink-Konto registriert.</li>
+<li>Der Gira X1 / L1 hat Internetzugang.</li>
+<li>Eine App im myUplink-Entwicklerportal:
+<ol>
+<li>Auf <a href="https://dev.myuplink.com">https://dev.myuplink.com</a> mit dem myUplink-Konto anmelden und eine App anlegen.
+Die Callback-URL ist beliebig, z.&nbsp;B. <code>https://localhost</code>.</li>
+<li>Client ID und Client Secret der App in die Parameter <code>clientId</code> und <code>clientSecret</code> eintragen.</li>
+</ol></li>
+</ul>
+
+<h2>Eingänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>refresh</code></td><td>bool</td><td>false</td><td><code>true</code> fragt die Datenpunkte sofort ab (zusätzlich zum Takt).</td></tr>
+</table>
+
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>clientId</code></td><td>string</td><td>–</td><td>Client ID der App aus dem myUplink-Entwicklerportal.</td></tr>
+<tr><td><code>clientSecret</code></td><td>string</td><td>–</td><td>Client Secret der App.</td></tr>
+<tr><td><code>deviceId</code></td><td>string</td><td>(leer)</td><td>ID des Geräts. Leer: das erste Gerät des Kontos (ID und Name werden beim ersten Abruf ins Protokoll geschrieben).</td></tr>
+<tr><td><code>interval</code></td><td>timespan</td><td>5min</td><td>Abfragetakt (mindestens 1 min).</td></tr>
+<tr><td><code>language</code></td><td>string</td><td>"en-GB"</td><td>Sprache der Datenpunktnamen, z.&nbsp;B. <code>de-DE</code>. Wichtig, wenn Datenpunkte über ihren Namen gewählt werden.</td></tr>
+<tr><td><code>point1</code> … <code>point8</code></td><td>string</td><td>(leer)</td><td>Die Datenpunkte für <code>value1</code> … <code>value8</code>: die Parameter-ID (z.&nbsp;B. <code>40004</code>) oder der Name (z.&nbsp;B. <code>Outdoor temperature</code>). Leer: Ausgang unbenutzt.</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Beschreibung</th></tr>
+<tr><td><code>value1</code> … <code>value8</code></td><td>number</td><td>Der Zahlenwert des jeweiligen Datenpunkts.</td></tr>
+<tr><td><code>data</code></td><td>string</td><td>Alle gewählten Datenpunkte als JSON mit Name, Wert, Einheit, Text und Zeitstempel.</td></tr>
+</table>
+
+<p>Beispiel für <code>data</code>:</p>
+<pre>{"40004":{"name":"Outdoor temperature","value":5.3,"unit":"°C","text":"5.3°C","time":"2026-11-30T15:00:00+00:00"}}</pre>
+
+<h2>Datenpunkte finden</h2>
+<p>Zunächst alle Datenpunkte über ihren Namen ausprobieren oder in der myUplink-App bzw. der API-Dokumentation die Parameter-ID nachsehen.
+IDs sind robuster als Namen, da Namen von der Sprache und der Firmware abhängen. Beim Vergleich von Namen werden Groß-/Kleinschreibung,
+mehrfache Leerzeichen und weiche Trennstriche ignoriert.</p>
+
+<h2>Funktionsweise</h2>
+<ul>
+<li>Der Baustein meldet sich per OAuth2 (<em>client credentials</em>) bei <code>api.myuplink.com</code> an. Das Zugriffstoken wird bis kurz vor
+seinem Ablauf weiterverwendet; ist es abgelaufen, meldet sich der Baustein automatisch neu an.</li>
+<li>Abgefragt wird beim Start der Logik, danach alle <code>interval</code> und bei <code>refresh</code> = <code>true</code>.</li>
+<li>Sind alle Datenpunkte als ID angegeben, werden nur diese abgefragt; sonst alle Datenpunkte des Geräts, in denen dann gesucht wird.</li>
+<li>Die Ausgänge werden bei jeder Abfrage gesendet.</li>
+</ul>
+
+<h2>Fehlerbehandlung</h2>
+<ul>
+<li>Ein nicht gefundener Datenpunkt wird als Warnung ins Protokoll geschrieben; sein Ausgang bleibt unverändert.</li>
+<li>Fehlgeschlagene Anmeldung (z.&nbsp;B. falsche Client ID / Secret), HTTP-Fehler der API oder ein Konto ohne Gerät setzen <em>Fehler</em>;
+<em>Fehlermeldung</em> enthält den HTTP-Status und die Antwort von myUplink.</li>
+</ul>
+
+<div class="note">myUplink begrenzt die Anzahl der API-Aufrufe. Den Abfragetakt deshalb nicht kleiner als nötig wählen; für Wärmepumpen reichen
+meist einige Minuten.</div>
+</body>
+</html>

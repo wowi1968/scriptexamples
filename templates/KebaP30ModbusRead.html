@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>KEBA KeContact P30 Modbus lesen</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>KEBA KeContact P30 Modbus lesen</h1>
+<p class="subtitle">KEBA KeContact P30 Modbus read &middot; Vorlage <code>KebaP30ModbusRead.js</code></p>
+<p>Liest zyklisch alle lesbaren Modbus-TCP-Register einer KEBA-Wallbox KeContact P30 (c-series / x-series) und gibt sie formatiert aus:
+Ladezustand, Kabelzustand, Ströme, Spannungen, Leistung, Energie, Gerätedaten, Phasenumschaltung und Failsafe-Einstellungen.</p>
+<p>Zum Steuern der Wallbox (Ladestrom, Freigabe, Phasenumschaltung …) gibt es die Vorlage <em>KEBA KeContact P30 Modbus schreiben</em>.</p>
+
+<h2>Voraussetzungen</h2>
+<ul>
+<li>Modbus TCP ist an der Wallbox aktiviert (DIP-Schalter DSW1.3 bzw. im Webinterface der Wallbox).</li>
+<li>Die Wallbox ist über das Netzwerk erreichbar, am besten mit fester IP-Adresse.</li>
+<li>Für die RFID-Kartennummer (Register 1500) muss das Auslesen an der Wallbox zusätzlich freigegeben sein.</li>
+</ul>
+
+<h2>Eingänge</h2>
+<p>Keine. Der Baustein liest beim Start der Logik und danach im Takt <code>interval</code>.</p>
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>host</code></td><td>string</td><td>192.168.1.30</td><td>IP-Adresse oder Hostname der Wallbox.</td></tr>
+<tr><td><code>port</code></td><td>integer</td><td>502</td><td>Modbus-TCP-Port (1 … 65535).</td></tr>
+<tr><td><code>interval</code></td><td>timespan</td><td>30s</td><td>Abfragetakt. KEBA empfiehlt mindestens 0,5 s; der Baustein liest höchstens einmal pro Sekunde.</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Register</th><th>Beschreibung</th></tr>
+<tr><td><code>chargingState</code></td><td>string</td><td>1000</td><td>Ladezustand: Startvorgang, Nicht bereit, Bereit, wartet auf Fahrzeug, Lädt, Fehler, Unterbrochen (Übertemperatur oder pausiert).</td></tr>
+<tr><td><code>cableState</code></td><td>string</td><td>1004</td><td>Kabelzustand: Kein Kabel, Kabel an Ladestation, … verriegelt, Kabel an Ladestation und Fahrzeug, … verriegelt.</td></tr>
+<tr><td><code>errorCode</code></td><td>string</td><td>1006</td><td>„Kein Fehler“ oder der Fehlercode der Wallbox hexadezimal, z.&nbsp;B. <code>0x1F</code>.</td></tr>
+<tr><td><code>currentL1_A</code> … <code>currentL3_A</code></td><td>number</td><td>1008, 1010, 1012</td><td>Ladestrom je Phase in A.</td></tr>
+<tr><td><code>serialNumber</code></td><td>string</td><td>1014</td><td>Seriennummer.</td></tr>
+<tr><td><code>product</code></td><td>string</td><td>1016</td><td>Produktbeschreibung aus dem Produktcode, z.&nbsp;B. „KC-P30, Kabel, 32 A, c-series, Energiezähler geeicht (MID), mit RFID“.</td></tr>
+<tr><td><code>firmware</code></td><td>string</td><td>1018 (bzw. 1013)</td><td>Firmware-Version, z.&nbsp;B. <code>1.2.3</code>. Bei Modbus-Version 1.11 wird ersatzweise Register 1013 gelesen.</td></tr>
+<tr><td><code>activePower_W</code></td><td>number</td><td>1020</td><td>Wirkleistung in W.</td></tr>
+<tr><td><code>totalEnergy_kWh</code></td><td>number</td><td>1036</td><td>Gesamtzählerstand in kWh.</td></tr>
+<tr><td><code>voltageL1_V</code> … <code>voltageL3_V</code></td><td>number</td><td>1040, 1042, 1044</td><td>Spannung je Phase in V.</td></tr>
+<tr><td><code>powerFactor</code></td><td>number</td><td>1046</td><td>Leistungsfaktor cos φ (0 … 1).</td></tr>
+<tr><td><code>maxCurrent_A</code></td><td>number</td><td>1100</td><td>Aktuell vorgegebener maximaler Ladestrom in A.</td></tr>
+<tr><td><code>maxHwCurrent_A</code></td><td>number</td><td>1110</td><td>Maximaler Ladestrom laut Hardware-Konfiguration (DIP-Schalter) in A.</td></tr>
+<tr><td><code>rfidCard</code></td><td>string</td><td>1500</td><td>Nummer der zuletzt verwendeten RFID-Karte (8 Hex-Ziffern); leer ohne Karte.</td></tr>
+<tr><td><code>sessionEnergy_kWh</code></td><td>number</td><td>1502</td><td>Geladene Energie des aktuellen bzw. letzten Ladevorgangs in kWh.</td></tr>
+<tr><td><code>phaseSource</code></td><td>string</td><td>1550</td><td>Quelle der Phasenumschaltung: Keine, OCPP, REST-API, Modbus TCP, UDP.</td></tr>
+<tr><td><code>phaseState</code></td><td>string</td><td>1552</td><td>Tatsächlicher Phasenzustand: Einphasig oder Dreiphasig.</td></tr>
+<tr><td><code>failsafeCurrent_A</code></td><td>number</td><td>1600</td><td>Failsafe-Strom in A.</td></tr>
+<tr><td><code>failsafeTimeout_s</code></td><td>integer</td><td>1602</td><td>Failsafe-Timeout in s (0 = deaktiviert).</td></tr>
+</table>
+
+<p>Unbekannte Codes werden als „Unbekannt (Wert)“ ausgegeben. Alle Ausgänge werden bei jeder Abfrage gesendet.</p>
+
+<h2>Funktionsweise</h2>
+<ul>
+<li>Pro Abfrage öffnet der Baustein eine TCP-Verbindung zur Wallbox, liest die Register nacheinander und schließt die Verbindung wieder.</li>
+<li>Die KEBA liefert je Anfrage nur ein Register: Jeder Wert wird mit Funktionscode 03 (Read Holding Registers) als UINT32
+(2 Register, High Word zuerst) gelesen. Die Unit-ID ist immer 255.</li>
+<li>Die Rohwerte werden skaliert (z.&nbsp;B. mA → A, 0,1 Wh → kWh) und gerundet.</li>
+</ul>
+
+<h2>Fehlerbehandlung</h2>
+<ul>
+<li><strong>Register nicht lesbar</strong> (Modbus-Exception der Wallbox, z.&nbsp;B. weil die Firmware ein Register nicht kennt oder das RFID-Auslesen
+nicht freigegeben ist): Der zugehörige Ausgang bleibt unverändert, die übrigen werden weiter gelesen. Eine Warnung wird pro Register nur einmal
+ins Protokoll geschrieben.</li>
+<li><strong>Wallbox nicht erreichbar oder ungültige Antwort</strong>: Die Abfrage bricht ab, <em>Fehler</em> wird gesetzt und
+<em>Fehlermeldung</em> nennt den Grund, z.&nbsp;B. „Keine Verbindung zur Wallbox 192.168.1.30:502 (ETIMEDOUT)“. Die nächste Abfrage im Takt
+versucht es erneut.</li>
+</ul>
+</body>
+</html>

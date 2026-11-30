@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Modbus TCP lesen</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>Modbus TCP lesen</h1>
+<p class="subtitle">Modbus TCP read &middot; Vorlage <code>ModbusRead.js</code></p>
+<p>Liest Bits oder Register eines beliebigen Modbus-TCP-Geräts (Funktionscodes 1 bis 4), mit denselben Einstellungen und Fehlercodes wie der
+Logikbaustein <em>Modbus</em>. Anders als der Standardbaustein lässt sich das Skript frei erweitern und anpassen.</p>
+
+<h2>Eingänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>trigger</code></td><td>bool</td><td>–</td><td>Ein <code>true</code> startet einen Lesevorgang. <code>false</code> bewirkt nichts.</td></tr>
+</table>
+
+<p>Für zyklisches Lesen z.&nbsp;B. einen Taktgeber an <code>trigger</code> anschließen.</p>
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>host</code></td><td>string</td><td>192.168.1.20</td><td>IP-Adresse oder Hostname des Modbus-TCP-Geräts.</td></tr>
+<tr><td><code>port</code></td><td>integer</td><td>502</td><td>Modbus-TCP-Port (1 … 65535).</td></tr>
+<tr><td><code>unitId</code></td><td>integer</td><td>1</td><td>Unit-ID (Slave-Adresse) des Geräts (0 … 255). Bei Gateways die Adresse des Geräts am Bus.</td></tr>
+<tr><td><code>fc</code></td><td>integer</td><td>3</td><td>Funktionscode: 1 = Coils, 2 = Discrete Inputs, 3 = Holding Registers, 4 = Input Registers.</td></tr>
+<tr><td><code>start</code></td><td>integer</td><td>1</td><td>Erste Register- bzw. Bitnummer, 1-basiert (1 … 65536). Nummer 1 entspricht der Protokolladresse 0.</td></tr>
+<tr><td><code>format</code></td><td>integer</td><td>16</td><td>Wertformat für Register: 16 (ein Register je Wert) oder 32 (zwei Register je Wert). Bei Bits ohne Bedeutung.</td></tr>
+<tr><td><code>signed</code></td><td>bool</td><td>false</td><td><code>true</code>: Werte mit Vorzeichen (Zweierkomplement), sonst ohne Vorzeichen.</td></tr>
+<tr><td><code>highWordFirst</code></td><td>bool</td><td>true</td><td>Nur bei 32 Bit: <code>true</code> = höherwertiges Register zuerst (Big Endian), <code>false</code> = niederwertiges zuerst.</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Beschreibung</th></tr>
+<tr><td><code>value1</code>, <code>value2</code></td><td>bool / number</td><td>Die gelesenen Werte ab <code>start</code>: bei FC 1 und 2 <code>true</code>/<code>false</code>, bei FC 3 und 4 Zahlen.</td></tr>
+<tr><td><code>errorCode</code></td><td>integer</td><td>0 = OK, sonst ein Fehlercode (siehe unten). Bei einem Fehler bleiben die Werteausgänge unverändert.</td></tr>
+</table>
+
+
+<h2>Mehr Werte lesen</h2>
+<p>Jeder Ausgang außer <code>errorCode</code> erhält einen Wert, in der Reihenfolge der Ausgänge. Für mehr Werte im Skriptkopf die Anzahl der
+Ausgänge erhöhen und weitere Ausgänge ergänzen (höchstens 16 Werte), z.&nbsp;B.:</p>
+<pre>// @outputs 4
+// @output1 value1
+// @output2 value2
+// @output3 value3
+// @output4 errorCode: integer</pre>
+<p>Mit <code>start</code> = 100, <code>format</code> = 32 und drei Werteausgängen werden z.&nbsp;B. die Register 100 bis 105 gelesen.</p>
+
+<h2>Funktionsweise</h2>
+<p>Bei jedem Lesevorgang wird eine TCP-Verbindung aufgebaut, eine Modbus-Anfrage für alle Werte gesendet und die Verbindung wieder geschlossen.
+Verbindungsaufbau und Antwort sind jeweils auf 3 s begrenzt.</p>
+
+<h2>Fehlercodes</h2>
+<table>
+<tr><th>errorCode</th><th>Bedeutung</th></tr>
+<tr><td>0</td><td>OK</td></tr>
+<tr><td>1</td><td>Exception des Geräts: unzulässige Funktion (Illegal Function)</td></tr>
+<tr><td>2</td><td>Exception des Geräts: unzulässige Adresse (Illegal Data Address) – oder weniger als 1 bzw. mehr als 16 Werte</td></tr>
+<tr><td>3</td><td>Exception des Geräts: unzulässiger Wert (Illegal Data Value) – beim Schreiben auch: Wert ist keine Zahl</td></tr>
+<tr><td>4</td><td>Keine Antwort (Zeitüberschreitung)</td></tr>
+<tr><td>5</td><td>Ungültige Antwort</td></tr>
+<tr><td>10</td><td>Adressbereich überschritten (Startadresse + Anzahl &gt; 65536)</td></tr>
+<tr><td>11</td><td>Unbekannte Exception des Geräts</td></tr>
+<tr><td>12</td><td>Keine Verbindung</td></tr>
+<tr><td>13</td><td>Zeitüberschreitung beim Verbinden</td></tr>
+</table>
+
+<p>Ungültige Parameter (z.&nbsp;B. <code>format</code> weder 16 noch 32) setzen den Ausgang <em>Fehler</em> mit einer <em>Fehlermeldung</em>.</p>
+</body>
+</html>

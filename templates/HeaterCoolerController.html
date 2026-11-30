@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Regler Heizen/Kühlen</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>Regler Heizen/Kühlen</h1>
+<p class="subtitle">Heating/cooling controller &middot; Vorlage <code>HeaterCoolerController.js</code></p>
+<p>PI-Regler für Heizen oder Kühlen mit einer Stellgröße von 0 … 100&nbsp;% und einer integrierten Pulsweitenmodulation (PWM).
+Der Baustein entspricht dem Standard-Logikbaustein <em>Regler Heizen/Kühlen</em>, behebt aber dessen PWM: Beim Standardbaustein ist
+der PWM-Ausgang immer eingeschaltet, solange die Stellgröße größer als 0 ist. Hier ist er pro Periode genau für den Anteil der
+Stellgröße eingeschaltet.</p>
+<p>Typische Anwendung: Ansteuerung thermischer Stellantriebe (PWM-Ausgang) oder stetiger Ventile (Stellgröße in %) anhand von Soll- und
+Isttemperatur.</p>
+
+<h2>Eingänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>setPoint</code></td><td>number</td><td>–</td><td>Sollwert, z.&nbsp;B. Solltemperatur in °C.</td></tr>
+<tr><td><code>input</code></td><td>number</td><td>–</td><td>Istwert, z.&nbsp;B. gemessene Raumtemperatur in °C. Jeder neue Wert startet die Zeitüberwachung neu.</td></tr>
+<tr><td><code>enabled</code></td><td>bool</td><td>true</td><td>Freigabe. <code>false</code> schaltet den Regler aus (siehe unten).</td></tr>
+<tr><td><code>restart</code></td><td>bool</td><td>false</td><td><code>true</code> setzt den Integralanteil zurück (Neustart des Reglers).</td></tr>
+</table>
+
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>proportionalBand</code></td><td>number</td><td>4</td><td>Proportionalbereich X<sub>p</sub> in K (0,0001 … 100). Verstärkung K<sub>p</sub> = 100 / X<sub>p</sub> (% pro K): Bei einer Regelabweichung von X<sub>p</sub> liefert der P-Anteil allein 100&nbsp;%.</td></tr>
+<tr><td><code>resetTime</code></td><td>timespan</td><td>120min</td><td>Nachstellzeit T<sub>n</sub> des I-Anteils (mindestens 1 s). K<sub>i</sub> = K<sub>p</sub> / T<sub>n</sub>[s].</td></tr>
+<tr><td><code>timeout</code></td><td>timespan</td><td>60min</td><td>Zeitüberwachung des Istwerts (mindestens 1 s): Kommt so lange kein neuer Wert an <code>input</code>, wird <code>timeoutSignal</code> gesetzt.</td></tr>
+<tr><td><code>timeoutMode</code></td><td>string</td><td>"Continue"</td><td>Verhalten bei Zeitüberschreitung: <code>Continue</code>, <code>Fallback</code> oder <code>Discontinue</code> (siehe unten).</td></tr>
+<tr><td><code>fallbackValue</code></td><td>number</td><td>0</td><td>Ersatz-Stellgröße in % (0 … 100) für <code>timeoutMode</code> = <code>Fallback</code>.</td></tr>
+<tr><td><code>controlMode</code></td><td>string</td><td>"Heat"</td><td><code>Heat</code> (Heizen) oder <code>Cool</code> (Kühlen).</td></tr>
+<tr><td><code>pulseWidth</code></td><td>timespan</td><td>15min</td><td>Periodendauer der Pulsweitenmodulation (mindestens 1 min).</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Beschreibung</th></tr>
+<tr><td><code>output</code></td><td>number</td><td>Stellgröße in % (0 … 100).</td></tr>
+<tr><td><code>timeoutSignal</code></td><td>bool</td><td><code>true</code>, wenn der Istwert länger als <code>timeout</code> ausgeblieben ist; <code>false</code> mit dem nächsten Istwert.</td></tr>
+<tr><td><code>pulseWidthModulation</code></td><td>bool</td><td>PWM-Signal für einen Schaltaktor bzw. thermischen Stellantrieb.</td></tr>
+<tr><td><code>isActive</code></td><td>bool</td><td><code>true</code>, solange der Regler aktiv ist (Heiz- bzw. Kühlbedarf erkannt).</td></tr>
+</table>
+
+
+<h2>Funktionsweise</h2>
+<h3>Regelabweichung</h3>
+<ul>
+<li>Heizen: e = <code>setPoint</code> − <code>input</code></li>
+<li>Kühlen: e = <code>input</code> − <code>setPoint</code></li>
+</ul>
+<h3>PI-Regler</h3>
+<p>Die Stellgröße wird bei jedem neuen Ist- oder Sollwert berechnet:</p>
+<pre>output = begrenzt auf 0 … 100 ( Kp · e + Ki · ∫e dt )</pre>
+<p>Das Integral wird mit der Zeit seit der letzten Berechnung fortgeschrieben und so begrenzt, dass der I-Anteil allein höchstens
+±100&nbsp;% ergibt (Anti-Windup). Ist die Stellgröße 0 und e ≤ 0, wird das Integral auf 0 zurückgesetzt, damit der Regler bei erneutem Bedarf
+nicht verzögert anspringt.</p>
+<h3>Aktiv / inaktiv</h3>
+<ul>
+<li>Der Regler wird aktiv (<code>isActive</code> = <code>true</code>), sobald e ≥ 0 ist.</li>
+<li>Er wird inaktiv, wenn sich der Sollwert ändert und die Regelabweichung danach negativ ist (e &lt; 0), z.&nbsp;B. wenn die Solltemperatur
+beim Heizen unter die Isttemperatur gesenkt wird.</li>
+<li>Solange er inaktiv ist, ist die Stellgröße 0 und das Integral wird zurückgesetzt.</li>
+</ul>
+<h3>Pulsweitenmodulation</h3>
+<p>Ab dem Start der Logik beginnt alle <code>pulseWidth</code> eine neue Periode. Zu Beginn jeder Periode wird <code>pulseWidthModulation</code>
+auf <code>true</code> gesetzt, wenn die Stellgröße größer als 0 ist, und nach <code>output</code>&nbsp;% der Periode wieder auf <code>false</code>.
+Beispiel: 15&nbsp;min Periode und 40&nbsp;% Stellgröße ergeben 6&nbsp;min ein und 9&nbsp;min aus. Bei 100&nbsp;% bleibt der Ausgang eingeschaltet,
+bei 0&nbsp;% ausgeschaltet. Eine geänderte Stellgröße wirkt ab der nächsten Periode.</p>
+<h3>Zeitüberwachung</h3>
+<p>Nach jedem Istwert wird die Zeitüberwachung neu gestartet. Läuft sie ab, wird <code>timeoutSignal</code> = <code>true</code> gesendet und je nach
+<code>timeoutMode</code>:</p>
+<table>
+<tr><th>timeoutMode</th><th>Verhalten</th></tr>
+<tr><td><code>Continue</code></td><td>Die Stellgröße wird mit dem letzten Istwert weiter berechnet (der I-Anteil läuft weiter). Die Überwachung wird erneut gestartet.</td></tr>
+<tr><td><code>Fallback</code></td><td><code>output</code> wird auf <code>fallbackValue</code> gesetzt. Die Überwachung wird erneut gestartet. Die PWM arbeitet mit der zuletzt berechneten Stellgröße weiter.</td></tr>
+<tr><td><code>Discontinue</code></td><td>Nur <code>timeoutSignal</code> wird gesetzt; die Stellgröße bleibt, die Überwachung wird nicht erneut gestartet.</td></tr>
+</table>
+
+<h3>Freigabe</h3>
+<p><code>enabled</code> = <code>false</code> setzt <code>output</code> auf 0, <code>timeoutSignal</code>, <code>isActive</code> und
+<code>pulseWidthModulation</code> auf <code>false</code>, setzt das Integral zurück und stoppt die Zeitüberwachung. Solange der Regler gesperrt ist,
+werden neue Ist- und Sollwerte ignoriert. Nach <code>enabled</code> = <code>true</code> rechnet der Regler mit dem nächsten Ist- oder Sollwert weiter.</p>
+
+<h2>Hinweise</h2>
+<ul>
+<li>Beim Start der Logik werden noch keine Ausgänge gesendet; die erste Stellgröße folgt mit dem ersten Ist- oder Sollwert.</li>
+<li>Als Bibliotheksskript kann der Regler auch über ein Skript eingefügt werden, das nur aus der Zeile <code>// @template HeaterCoolerController</code> besteht.</li>
+</ul>
+</body>
+</html>

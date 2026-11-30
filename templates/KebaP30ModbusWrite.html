@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>KEBA KeContact P30 Modbus schreiben</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>KEBA KeContact P30 Modbus schreiben</h1>
+<p class="subtitle">KEBA KeContact P30 Modbus write &middot; Vorlage <code>KebaP30ModbusWrite.js</code></p>
+<p>Steuert eine KEBA-Wallbox KeContact P30 über alle schreibbaren Modbus-TCP-Register: Ladestrom, Energiegrenze, Freigabe,
+Entriegeln des Steckers, Phasenumschaltung (1-/3-phasig) und Failsafe. Damit lässt sich z.&nbsp;B. ein PV-Überschussladen umsetzen.</p>
+<p>Zum Auslesen der Wallbox gibt es die Vorlage <em>KEBA KeContact P30 Modbus lesen</em>.</p>
+
+<h2>Voraussetzungen</h2>
+<ul>
+<li>Modbus TCP ist an der Wallbox aktiviert (DIP-Schalter DSW1.3 bzw. im Webinterface der Wallbox).</li>
+<li>Die Wallbox ist über das Netzwerk erreichbar, am besten mit fester IP-Adresse.</li>
+</ul>
+
+<h2>Eingänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Register</th><th>Beschreibung</th></tr>
+<tr><td><code>chargingCurrent_A</code></td><td>number</td><td>16</td><td>5004</td><td>Maximaler Ladestrom in A (6 … 63). Wird in mA geschrieben.</td></tr>
+<tr><td><code>energyLimit_kWh</code></td><td>number</td><td>0</td><td>5010</td><td>Energiegrenze für den Ladevorgang in kWh (0 … 655,35), Auflösung 10 Wh.</td></tr>
+<tr><td><code>enable</code></td><td>bool</td><td>true</td><td>5014</td><td><code>true</code> = Ladestation freigeben, <code>false</code> = sperren.</td></tr>
+<tr><td><code>unlock</code></td><td>bool</td><td>false</td><td>5012</td><td><code>true</code> entriegelt den Stecker. <code>false</code> bewirkt nichts.</td></tr>
+<tr><td><code>phaseSource</code></td><td>integer</td><td>3</td><td>5050</td><td>Quelle der Phasenumschaltung: 0 = keine, 1 = OCPP, 2 = REST-API, 3 = Modbus TCP, 4 = UDP.</td></tr>
+<tr><td><code>threePhase</code></td><td>bool</td><td>true</td><td>5052</td><td><code>true</code> = auf dreiphasig umschalten, <code>false</code> = auf einphasig.</td></tr>
+<tr><td><code>failsafeCurrent_A</code></td><td>number</td><td>6</td><td>5016</td><td>Failsafe-Strom in A: 0 (Laden aus) oder 6 … 32.</td></tr>
+<tr><td><code>failsafeTimeout_s</code></td><td>integer</td><td>0</td><td>5018</td><td>Failsafe-Timeout in s: 0 = Failsafe deaktiviert, sonst 5 … 600.</td></tr>
+<tr><td><code>failsafePersist</code></td><td>bool</td><td>false</td><td>5020</td><td><code>true</code> speichert die Failsafe-Einstellungen dauerhaft. <code>false</code> bewirkt nichts.</td></tr>
+</table>
+
+<p>Nur Eingänge, die einen neuen Wert erhalten, werden geschrieben. Nicht verbundene Eingänge und die Standardwerte beim Start der Logik
+werden <strong>nicht</strong> an die Wallbox gesendet.</p>
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>host</code></td><td>string</td><td>192.168.1.30</td><td>IP-Adresse oder Hostname der Wallbox.</td></tr>
+<tr><td><code>port</code></td><td>integer</td><td>502</td><td>Modbus-TCP-Port (1 … 65535).</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Beschreibung</th></tr>
+<tr><td><code>lastWrite</code></td><td>string</td><td>Die zuletzt geschriebenen Befehle mit Register und Wert, z.&nbsp;B. „Ladestrom 10 A (5004 = 10000)“. Mehrere durch „;“ getrennt.</td></tr>
+<tr><td><code>waiting</code></td><td>string</td><td>Befehle, die noch auf ihren Schreibzeitpunkt warten, mit Restzeit, z.&nbsp;B. „Umschalten auf einphasig in 212 s“. Leer, wenn nichts wartet.</td></tr>
+</table>
+
+
+<h2>Funktionsweise</h2>
+<h3>Mindestabstand zwischen Schreibbefehlen</h3>
+<p>KEBA empfiehlt, dasselbe Register höchstens alle 5 s zu schreiben. Kommt ein neuer Wert früher, wird er vorgemerkt und automatisch
+geschrieben, sobald der Abstand erreicht ist. Kommt in der Wartezeit ein weiterer Wert, ersetzt er den wartenden: Es wird immer der letzte
+Wert geschrieben. So kann der Ladestrom z.&nbsp;B. direkt aus einer PV-Überschussberechnung gespeist werden, ohne die Wallbox zu überlasten.</p>
+<h3>Phasenumschaltung</h3>
+<p>Nach einer Phasenumschaltung (Register 5052) ignoriert die Wallbox weitere Umschaltungen für 5 Minuten. Der Baustein hält eine neue
+Umschaltung deshalb so lange zurück und zeigt die Restzeit in <code>waiting</code>. Den tatsächlichen Phasenzustand liefert das Leseregister 1552
+(Ausgang <code>phaseState</code> der Lese-Vorlage). Damit die Wallbox Umschaltbefehle über Modbus annimmt, muss <code>phaseSource</code>
+auf 3 (Modbus TCP) stehen.</p>
+<h3>Failsafe</h3>
+<p>Der Failsafe schützt vor einem Ausfall der Steuerung: Erhält die Wallbox innerhalb von <code>failsafeTimeout_s</code> keinen Modbus-Befehl,
+lädt sie nur noch mit <code>failsafeCurrent_A</code>. Reihenfolge: zuerst <code>failsafeCurrent_A</code>, dann <code>failsafeTimeout_s</code>
+(&gt; 0 aktiviert, 0 deaktiviert), bei Bedarf <code>failsafePersist</code>. Der Timeout muss länger sein als der Abstand der Modbus-Befehle,
+z.&nbsp;B. der Abfragetakt der Lese-Vorlage.</p>
+<h3>Reihenfolge</h3>
+<p>Stehen mehrere Werte gleichzeitig an, werden sie in der Reihenfolge der Tabelle oben geschrieben (z.&nbsp;B. erst sperren, dann entriegeln;
+erst Failsafe-Strom, dann Timeout, dann speichern). Geschrieben wird mit Funktionscode 06 (Write Single Register), Unit-ID 255, über eine
+TCP-Verbindung, die danach wieder geschlossen wird.</p>
+
+<h2>Fehlerbehandlung</h2>
+<ul>
+<li>Ungültige Failsafe-Werte (z.&nbsp;B. 3 A oder 2 s) führen zu einer Fehlermeldung und werden nicht geschrieben.</li>
+<li>Ist die Wallbox nicht erreichbar oder lehnt sie einen Wert ab (Modbus-Exception), wird <em>Fehler</em> gesetzt und <em>Fehlermeldung</em>
+nennt Register, Wert und Grund.</li>
+</ul>
+</body>
+</html>

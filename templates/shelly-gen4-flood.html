@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Shelly Gen4 Wassermelder</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>Shelly Gen4 Wassermelder</h1>
+<p class="subtitle">Shelly Gen4 flood sensor &middot; Vorlage <code>shelly-gen4-flood.js</code></p>
+<p>Empfängt die Meldungen eines batteriebetriebenen Shelly Flood Gen4 oder Flood S Gen4 (Wassermelder) und gibt den Alarmzustand sowie den
+Zeitpunkt der letzten Meldung aus.</p>
+<p>Batteriegeräte schlafen die meiste Zeit und lassen sich nicht abfragen. Der Shelly meldet sich deshalb selbst über den Webhook dieses Bausteins.</p>
+
+<h2>Eingänge</h2>
+<p>Keine. Der Baustein wird ausschließlich über seinen Webhook ausgelöst (voreingestellter Pfad <code>shellyflood</code>).</p>
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>token</code></td><td>string</td><td>(leer)</td><td>Optionales Kennwort. Ist es gesetzt, werden nur Aufrufe mit <code>&amp;token=&lt;token&gt;</code> angenommen; andere werden mit HTTP 403 abgewiesen.</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Beschreibung</th></tr>
+<tr><td><code>flood</code></td><td>bool</td><td><code>true</code> bei erkanntem Wasser, <code>false</code>, wenn es wieder trocken ist.</td></tr>
+<tr><td><code>lastSeen</code></td><td>datetime</td><td>Zeitpunkt der letzten Meldung des Shelly.</td></tr>
+</table>
+
+
+<h2>Einrichtung</h2>
+<ol>
+<li>Im GPA beim Baustein den Webhook-Pfad prüfen bzw. anpassen (Standard <code>shellyflood</code>).
+Für mehrere Wassermelder je Melder einen eigenen Baustein mit eigenem Webhook-Pfad verwenden, z.&nbsp;B. <code>flood-keller</code>, <code>flood-kueche</code>.</li>
+<li>Im Webinterface des Shelly unter <em>Actions</em> zwei Aktionen anlegen:
+<table>
+<tr><th>Ereignis</th><th>URL</th></tr>
+<tr><td><em>Flood detected</em></td><td><code>http://&lt;X1-Adresse&gt;:61234/shellyflood?flood=1</code></td></tr>
+<tr><td><em>Flood cleared</em></td><td><code>http://&lt;X1-Adresse&gt;:61234/shellyflood?flood=0</code></td></tr>
+</table>
+
+Mit gesetztem Parameter <code>token</code> an beide URLs <code>&amp;token=&lt;token&gt;</code> anhängen.</li>
+</ol>
+
+<h2>Funktionsweise</h2>
+<ul>
+<li>Jeder gültige Aufruf wird mit <code>ok</code> beantwortet und setzt <code>lastSeen</code> auf die aktuelle Zeit.</li>
+<li>Der Parameter <code>flood</code> der URL wird ausgewertet: <code>1</code>, <code>true</code> oder <code>on</code> ergeben <code>true</code>,
+jeder andere Wert <code>false</code>. Fehlt er, bleibt <code>flood</code> unverändert und nur <code>lastSeen</code> wird aktualisiert. So kann z.&nbsp;B.
+auch eine periodische Meldung des Shelly als Lebenszeichen dienen.</li>
+</ul>
+
+<h2>Überwachung</h2>
+<p>Da der Baustein nur Meldungen empfängt, bemerkt er nicht selbst, wenn die Batterie leer ist oder der Shelly das WLAN verliert. Für eine
+Überwachung <code>lastSeen</code> z.&nbsp;B. mit einem Watchdog auswerten und alarmieren, wenn längere Zeit keine Meldung kam.</p>
+</body>
+</html>

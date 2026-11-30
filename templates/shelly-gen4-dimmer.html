@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Shelly Gen4 Dimmer</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>Shelly Gen4 Dimmer</h1>
+<p class="subtitle">Shelly Gen4 dimmer &middot; Vorlage <code>shelly-gen4-dimmer.js</code></p>
+<p>Steuert einen Shelly Dimmer Gen4 oder Shelly Dimmer 0/1-10V PM Gen4 (Komponente <code>light:0</code>) und liefert Schaltzustand,
+Helligkeit und Messwerte zurück.</p>
+
+<h2>Eingänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>setOn</code></td><td>bool</td><td>false</td><td><code>true</code> = ein (mit der zuletzt eingestellten Helligkeit), <code>false</code> = aus.</td></tr>
+<tr><td><code>setBrightness</code></td><td>integer</td><td>0</td><td>Helligkeit in % (0 … 100). 0 schaltet aus, jeder andere Wert schaltet mit dieser Helligkeit ein.</td></tr>
+<tr><td><code>refresh</code></td><td>bool</td><td>false</td><td>Jeder empfangene Wert fragt den Status sofort ab.</td></tr>
+</table>
+
+<p>Kommen beide Befehle gleichzeitig, hat <code>setBrightness</code> Vorrang.</p>
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>host</code></td><td>string</td><td>192.168.1.50</td><td>IP-Adresse oder Hostname des Shelly im lokalen Netz.</td></tr>
+<tr><td><code>password</code></td><td>string</td><td>(leer)</td><td>Passwort des Shelly (Benutzer <code>admin</code>). Leer lassen, wenn am Shelly keine Authentifizierung aktiviert ist.</td></tr>
+<tr><td><code>pollInterval</code></td><td>timespan</td><td>10s</td><td>Abfrageintervall für den Status. Mindestens 1 s.</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<p>Alle Ausgänge werden nur bei einer Änderung gesendet. Werte, die das Gerät nicht misst, bleiben leer.</p>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Beschreibung</th></tr>
+<tr><td><code>online</code></td><td>bool</td><td><code>true</code>, solange der Shelly antwortet; <code>false</code>, wenn er nicht erreichbar ist.</td></tr>
+<tr><td><code>on</code></td><td>bool</td><td>Tatsächlicher Schaltzustand.</td></tr>
+<tr><td><code>brightness</code></td><td>integer</td><td>Aktuelle Helligkeit in % (ganzzahlig gerundet).</td></tr>
+<tr><td><code>power</code></td><td>number</td><td>Wirkleistung in W.</td></tr>
+<tr><td><code>current</code></td><td>number</td><td>Strom in A.</td></tr>
+<tr><td><code>energy</code></td><td>number</td><td>Zählerstand in kWh.</td></tr>
+<tr><td><code>voltage</code></td><td>number</td><td>Netzspannung in V (1 Nachkommastelle).</td></tr>
+<tr><td><code>temperature</code></td><td>number</td><td>Gerätetemperatur in °C (1 Nachkommastelle).</td></tr>
+<tr><td><code>rssi</code></td><td>number</td><td>WLAN-Signalstärke in dBm.</td></tr>
+<tr><td><code>errors</code></td><td>string</td><td>Fehlermeldungen des Shelly, z.&nbsp;B. <code>overtemp</code>, durch Komma getrennt; leer, wenn keine anstehen.</td></tr>
+</table>
+
+
+<h2>Funktionsweise</h2>
+<ul>
+<li>Der Baustein spricht den Shelly über dessen lokale RPC-Schnittstelle an (<code>http://&lt;host&gt;/rpc</code>, HTTP POST mit JSON).
+Eine Cloud-Verbindung ist nicht nötig.</li>
+<li>Beim Start der Logik und danach alle <code>pollInterval</code> (mindestens 1 s) wird <code>Shelly.GetStatus</code> abgefragt.
+Zusätzlich fragt jeder neue Wert an <code>refresh</code>, jeder Schaltbefehl und jeder Webhook-Aufruf den Status sofort ab.</li>
+<li>Ausgänge werden nur gesendet, wenn sich ihr Wert geändert hat. Das schont den KNX-Bus. Werte, die das Gerät nicht liefert,
+bleiben unverändert (leer).</li>
+<li>Die Wartezeit auf eine Antwort ist auf 3 s begrenzt, da die Logik währenddessen wartet.</li>
+</ul>
+<h3>Passwort (Digest-Authentifizierung)</h3>
+<p>Ist am Shelly ein Passwort gesetzt, antwortet er mit HTTP 401 und einer Challenge. Der Baustein meldet sich dann mit
+Digest-Authentifizierung (SHA-256, Benutzer <code>admin</code>) und dem Parameter <code>password</code> an und verwendet die
+Challenge für weitere Anfragen weiter.</p>
+<p>Befehle werden mit <code>Light.Set</code> gesendet; danach wird der neue Zustand sofort abgefragt.</p>
+<h3>Optional: sofortige Aktualisierung per Webhook</h3>
+<p>Ohne Webhook kommen Änderungen, die am Gerät selbst passieren (z.&nbsp;B. Tastendruck am Shelly), erst mit der nächsten Abfrage an.
+Für eine sofortige Rückmeldung:</p>
+<ol>
+<li>Im GPA beim Baustein einen Webhook-Pfad eintragen, z.&nbsp;B. <code>shellyflur</code>.</li>
+<li>Im Webinterface des Shelly unter <em>Actions</em> für das gewünschte Ereignis (z.&nbsp;B. <em>Output on</em> / <em>Output off</em>)
+die URL <code>http://&lt;X1-Adresse&gt;:61234/shellyflur</code> eintragen.</li>
+</ol>
+<p>Jeder Aufruf wird mit <code>ok</code> beantwortet und löst eine sofortige Statusabfrage aus.</p>
+<h2>Fehlerbehandlung</h2>
+<ul>
+<li><strong>Shelly nicht erreichbar</strong> (Netzwerkfehler, Zeitüberschreitung): <code>online</code> wird <code>false</code>,
+die übrigen Ausgänge behalten ihren letzten Wert. Die Meldung wird nur beim Wechsel nach offline einmal ins Protokoll geschrieben.
+Sobald der Shelly wieder antwortet, wird <code>online</code> wieder <code>true</code>.</li>
+<li><strong>Anmeldung fehlgeschlagen, fehlendes Passwort, RPC-Fehler oder falsches Gerät/Profil</strong>: Das Skript bricht ab,
+der Ausgang <em>Fehler</em> wird gesetzt und <em>Fehlermeldung</em> nennt den Grund, z.&nbsp;B.
+„Anmeldung am Shelly fehlgeschlagen (Passwort prüfen).“</li>
+</ul>
+<h2>Voraussetzungen</h2>
+<ul>
+<li>Shelly ab Generation 2 (die Vorlagen sind für Gen4 geschrieben) im selben Netz wie der Gira X1 / L1, am besten mit fester IP-Adresse.</li>
+<li>Lokaler Zugriff auf die RPC-Schnittstelle (Standard bei Shelly-Geräten).</li>
+</ul>
+<ul>
+<li>Das Gerät muss eine Komponente <code>light:0</code> haben. Andernfalls meldet der Baustein „Keine Komponente light:0 – ist das ein Dimmer?“.</li>
+</ul>
+</body>
+</html>

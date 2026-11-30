@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Shelly i4 Gen4 Eingänge</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222; max-width: 960px; margin: 0 auto; padding: 16px 24px; }
+h1 { font-size: 24px; margin-bottom: 0; }
+.subtitle { color: #666; margin-top: 2px; }
+h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-top: 28px; }
+h3 { font-size: 15px; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+code { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 0 3px; }
+pre { font-family: Consolas, "Courier New", monospace; background: #f4f4f4; padding: 8px; overflow-x: auto; }
+.note { background: #fff8e0; border-left: 4px solid #e0b000; padding: 6px 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>Shelly i4 Gen4 Eingänge</h1>
+<p class="subtitle">Shelly i4 Gen4 inputs &middot; Vorlage <code>shelly-gen4-i4.js</code></p>
+<p>Bindet einen Shelly i4 Gen4 oder i4 DC Gen4 (Komponenten <code>input:0</code> … <code>input:3</code>) ein: Schalterzustände werden abgefragt,
+Tasterereignisse (kurz, doppelt, lang …) kommen über den Webhook des Bausteins. So lassen sich vorhandene Taster und Schalter z.&nbsp;B. für
+KNX-Funktionen nutzen.</p>
+
+<h2>Eingänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>refresh</code></td><td>bool</td><td>false</td><td>Jeder empfangene Wert fragt den Status sofort ab.</td></tr>
+</table>
+
+
+<h2>Parameter</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Standard</th><th>Beschreibung</th></tr>
+<tr><td><code>host</code></td><td>string</td><td>192.168.1.50</td><td>IP-Adresse oder Hostname des Shelly im lokalen Netz.</td></tr>
+<tr><td><code>password</code></td><td>string</td><td>(leer)</td><td>Passwort des Shelly (Benutzer <code>admin</code>). Leer lassen, wenn am Shelly keine Authentifizierung aktiviert ist.</td></tr>
+<tr><td><code>pollInterval</code></td><td>timespan</td><td>10s</td><td>Abfrageintervall für den Status. Mindestens 1 s.</td></tr>
+<tr><td><code>token</code></td><td>string</td><td>(leer)</td><td>Optionales Kennwort für den Webhook. Ist es gesetzt, werden nur Aufrufe mit <code>&amp;token=&lt;token&gt;</code> angenommen; andere werden mit HTTP 403 abgewiesen.</td></tr>
+</table>
+
+
+<h2>Ausgänge</h2>
+<table>
+<tr><th>Name</th><th>Typ</th><th>Beschreibung</th></tr>
+<tr><td><code>online</code></td><td>bool</td><td><code>true</code>, solange der Shelly antwortet; <code>false</code>, wenn er nicht erreichbar ist.</td></tr>
+<tr><td><code>in1</code> … <code>in4</code></td><td>bool</td><td>Zustand der Eingänge im Modus „Schalter“ (nur bei Änderung). Im Modus „Taster“ haben die Eingänge keinen Zustand; dann bleiben diese Ausgänge leer.</td></tr>
+<tr><td><code>event1</code> … <code>event4</code></td><td>string</td><td>Tasterereignis des Eingangs, z.&nbsp;B. <code>single_push</code>, <code>double_push</code>, <code>triple_push</code>, <code>long_push</code>. Wird bei jedem Ereignis gesendet, auch wenn es dasselbe wie zuvor ist.</td></tr>
+<tr><td><code>rssi</code></td><td>number</td><td>WLAN-Signalstärke in dBm.</td></tr>
+</table>
+
+
+<h2>Einrichtung der Tasterereignisse</h2>
+<p>Abfragen sehen keine Tastendrücke, deshalb kommen Tasterereignisse nur über den Webhook:</p>
+<ol>
+<li>Im GPA beim Baustein einen Webhook-Pfad eintragen, z.&nbsp;B. <code>shellyi4</code>.</li>
+<li>Im Webinterface des Shelly unter <em>Actions</em> je Eingang und Ereignis eine Aktion mit dieser URL anlegen:
+<pre>http://&lt;X1-Adresse&gt;:61234/shellyi4?input=1&amp;event=single_push</pre>
+<code>input</code> ist die Nummer des Eingangs (1 … 4), <code>event</code> der Text, der an <code>event1</code> … <code>event4</code> ausgegeben wird.
+Mit gesetztem Parameter <code>token</code> zusätzlich <code>&amp;token=&lt;token&gt;</code> anhängen.</li>
+</ol>
+<p>Beispiel für Eingang 2: <code>…/shellyi4?input=2&amp;event=single_push</code> und <code>…/shellyi4?input=2&amp;event=long_push</code>.
+In der Logik kann <code>event2</code> dann z.&nbsp;B. über einen Vergleich auf <code>single_push</code> eine Leuchte umschalten und bei
+<code>long_push</code> dimmen.</p>
+<p>Für Schalter im Modus „Schalter“ ist kein Webhook nötig; ihr Zustand wird mit jeder Abfrage gelesen. Mit einer Aktion
+<em>Input toggled on/off</em> auf dieselbe URL (ohne <code>input</code>/<code>event</code>) kommen Änderungen ohne Wartezeit an.</p>
+
+<h2>Funktionsweise</h2>
+<ul>
+<li>Der Baustein spricht den Shelly über dessen lokale RPC-Schnittstelle an (<code>http://&lt;host&gt;/rpc</code>, HTTP POST mit JSON).
+Eine Cloud-Verbindung ist nicht nötig.</li>
+<li>Beim Start der Logik und danach alle <code>pollInterval</code> (mindestens 1 s) wird <code>Shelly.GetStatus</code> abgefragt.
+Zusätzlich fragt jeder neue Wert an <code>refresh</code>, jeder Schaltbefehl und jeder Webhook-Aufruf den Status sofort ab.</li>
+<li>Ausgänge werden nur gesendet, wenn sich ihr Wert geändert hat. Das schont den KNX-Bus. Werte, die das Gerät nicht liefert,
+bleiben unverändert (leer).</li>
+<li>Die Wartezeit auf eine Antwort ist auf 3 s begrenzt, da die Logik währenddessen wartet.</li>
+</ul>
+<h3>Passwort (Digest-Authentifizierung)</h3>
+<p>Ist am Shelly ein Passwort gesetzt, antwortet er mit HTTP 401 und einer Challenge. Der Baustein meldet sich dann mit
+Digest-Authentifizierung (SHA-256, Benutzer <code>admin</code>) und dem Parameter <code>password</code> an und verwendet die
+Challenge für weitere Anfragen weiter.</p>
+<h2>Fehlerbehandlung</h2>
+<ul>
+<li><strong>Shelly nicht erreichbar</strong> (Netzwerkfehler, Zeitüberschreitung): <code>online</code> wird <code>false</code>,
+die übrigen Ausgänge behalten ihren letzten Wert. Die Meldung wird nur beim Wechsel nach offline einmal ins Protokoll geschrieben.
+Sobald der Shelly wieder antwortet, wird <code>online</code> wieder <code>true</code>.</li>
+<li><strong>Anmeldung fehlgeschlagen, fehlendes Passwort, RPC-Fehler oder falsches Gerät/Profil</strong>: Das Skript bricht ab,
+der Ausgang <em>Fehler</em> wird gesetzt und <em>Fehlermeldung</em> nennt den Grund, z.&nbsp;B.
+„Anmeldung am Shelly fehlgeschlagen (Passwort prüfen).“</li>
+</ul>
+<h2>Voraussetzungen</h2>
+<ul>
+<li>Shelly ab Generation 2 (die Vorlagen sind für Gen4 geschrieben) im selben Netz wie der Gira X1 / L1, am besten mit fester IP-Adresse.</li>
+<li>Lokaler Zugriff auf die RPC-Schnittstelle (Standard bei Shelly-Geräten).</li>
+</ul>
+</body>
+</html>
