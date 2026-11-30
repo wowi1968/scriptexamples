@@ -1,3 +1,5 @@
+// @templateName Shelly Gen4 flood sensor
+// @templateName.de Shelly Gen4 Wassermelder
 // @inputs 0
 // @params 1
 // @outputs 2

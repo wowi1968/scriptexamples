@@ -1,3 +1,5 @@
+// @templateName Shelly Gen4 switch 2 channels
+// @templateName.de Shelly Gen4 Schaltaktor 2-fach
 // @inputs 3
 // @params 3
 // @outputs 13

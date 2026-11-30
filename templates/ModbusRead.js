@@ -1,3 +1,5 @@
+// @templateName Modbus TCP read
+// @templateName.de Modbus TCP lesen
 // Modbus TCP: Bits oder Register lesen (FC1 bis FC4), wie der Logikbaustein Modbus.
 // Ein true an trigger liest. Jeder Ausgang außer errorCode erhält einen Wert ab start. Für mehr Werte im Kopf die
 // Anzahl der Ausgänge erhöhen und weitere Ausgänge valueN ergänzen (höchstens 16 Werte).

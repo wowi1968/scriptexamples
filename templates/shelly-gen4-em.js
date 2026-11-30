@@ -1,3 +1,5 @@
+// @templateName Shelly Gen4 energy meter
+// @templateName.de Shelly Gen4 Energiemesser
 // @inputs 1
 // @params 4
 // @outputs 10

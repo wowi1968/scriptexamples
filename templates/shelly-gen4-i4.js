@@ -1,3 +1,5 @@
+// @templateName Shelly i4 Gen4 inputs
+// @templateName.de Shelly i4 Gen4 Eingänge
 // @inputs 1
 // @params 4
 // @outputs 10

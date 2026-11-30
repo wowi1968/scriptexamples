@@ -1,3 +1,5 @@
+// @templateName Modbus TCP write
+// @templateName.de Modbus TCP schreiben
 // Modbus TCP: Bits oder Register schreiben (FC5, FC6, FC15, FC16), wie der Logikbaustein Modbus.
 // FC5 und FC6 schreiben jeden neuen Wert sofort (trigger wird nicht gebraucht); FC15 und FC16 schreiben alle Werte
 // bei einem true an trigger, sobald jeder Werteingang einen Wert erhalten hat. Für mehr Werte im Kopf die Anzahl der

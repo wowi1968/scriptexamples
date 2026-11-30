@@ -1,3 +1,5 @@
+// @templateName Shelly Gen4 dimmer
+// @templateName.de Shelly Gen4 Dimmer
 // @inputs 3
 // @params 3
 // @outputs 10

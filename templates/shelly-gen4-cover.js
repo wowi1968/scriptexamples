@@ -1,3 +1,5 @@
+// @templateName Shelly Gen4 cover
+// @templateName.de Shelly Gen4 Rollladen
 // @inputs 4
 // @params 4
 // @outputs 11

@@ -1,3 +1,5 @@
+// @templateName Shelly generic (Gen2 and later)
+// @templateName.de Shelly allgemein (ab Gen2)
 // @inputs 2
 // @params 7
 // @outputs 6

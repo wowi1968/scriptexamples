@@ -1,3 +1,5 @@
+// @templateName myUplink heat pump
+// @templateName.de myUplink Wärmepumpe
 // myUplink: liest Datenpunkte einer Wärmepumpe (NIBE, CTC, ...) aus dem myUplink-Portal.
 // @inputs 1
 // @params 13

@@ -1,3 +1,5 @@
+// @templateName KEBA KeContact P30 Modbus write
+// @templateName.de KEBA KeContact P30 Modbus schreiben
 // KEBA KeContact P30: alle schreibbaren Modbus-TCP-Register über Eingänge steuern (FC06, Unit-ID 255).
 // Jeder neue Wert an einem Eingang wird an die Wallbox geschrieben; nicht verbundene Eingänge tun nichts.
 // - KEBA empfiehlt zwischen zwei Schreibbefehlen auf dasselbe Register mindestens 5 s. Kommt ein Wert früher,

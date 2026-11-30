@@ -1,3 +1,5 @@
+// @templateName KEBA KeContact P30 Modbus read
+// @templateName.de KEBA KeContact P30 Modbus lesen
 // KEBA KeContact P30: alle lesbaren Modbus-TCP-Register zyklisch lesen und formatiert ausgeben.
 // Voraussetzung: Modbus TCP an der Wallbox aktiviert (DIP-Schalter DSW1.3 / Webinterface).
 // Die Wallbox liefert je Anfrage nur ein Register (UINT32, High Word zuerst), Unit-ID immer 255.
