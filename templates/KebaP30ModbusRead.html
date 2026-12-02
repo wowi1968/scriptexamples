@@ -65,7 +65,7 @@ Ladezustand, Kabelzustand, Ströme, Spannungen, Leistung, Energie, Gerätedaten,
 <tr><td><code>phaseState</code></td><td>string</td><td>1552</td><td>Tatsächlicher Phasenzustand: Einphasig oder Dreiphasig.</td></tr>
 <tr><td><code>failsafeCurrent_A</code></td><td>number</td><td>1600</td><td>Failsafe-Strom in A.</td></tr>
 <tr><td><code>failsafeTimeout_s</code></td><td>integer</td><td>1602</td><td>Failsafe-Timeout in s (0 = deaktiviert).</td></tr>
-<tr><td><code>multiStatus</code></td><td>string</td><td>–</td><td>JSON-Text mit allen Werten in Gruppen für eine Kachel <em>Multi-Statusanzeige</em> (siehe unten).</td></tr>
+<tr><td><code>multiStatus</code></td><td>string</td><td>–</td><td>JSON-Text mit allen Werten in Kategorien für eine Kachel <em>Multi-Statusanzeige</em> (siehe unten).</td></tr>
 </table>
 
 <p>Unbekannte Codes werden als „Unbekannt (Wert)“ ausgegeben. Alle Ausgänge werden bei jeder Abfrage gesendet.</p>
@@ -73,18 +73,33 @@ Ladezustand, Kabelzustand, Ströme, Spannungen, Leistung, Energie, Gerätedaten,
 <h2>Multi-Statusanzeige</h2>
 <p>Der Ausgang <code>multiStatus</code> wird mit dem Eingang des Bausteins <em>Multi-Statusanzeige: Ausgang</em> verbunden; dieser leitet den
 JSON-Text an den Visualisierungs-Datenpunkt einer Kachel <em>Multi-Statusanzeige</em> der Gira Smart Home App weiter. Die Werte erscheinen
-formatiert, mit Einheit, in drei Gruppen:</p>
+formatiert, mit Einheit, in drei Kategorien (Schaltflächen, zwischen denen man in der App waagerecht blättert):</p>
 <table>
-<tr><th>Gruppe</th><th>Zeilen</th></tr>
-<tr><td>Ladevorgang</td><td>Ladezustand (grün beim Laden, rot bei Fehler), Kabel, Fehler (rot bei einem Fehlercode), Ladeleistung (W bzw. kW),
-Energie Ladevorgang, Max. Ladestrom, Phasen, RFID-Karte</td></tr>
-<tr><td>Messwerte</td><td>Strom L1 / L2 / L3, Spannung L1 / L2 / L3, Leistungsfaktor, Zählerstand</td></tr>
-<tr><td>Gerät</td><td>Produkt, Seriennummer, Firmware, Max. Strom (Hardware), Phasenumschaltung über, Failsafe-Strom, Failsafe-Timeout</td></tr>
+<tr><th>Kategorie</th><th>Zeile</th><th>Icon (IconId)</th><th>Hinweis</th></tr>
+<tr><td rowspan="8">Ladevorgang</td><td>Ladezustand</td><td>Elektroauto (880)</td><td>Grün beim Laden, rot bei Fehler.</td></tr>
+<tr><td>Kabel</td><td>Verbunden (732) / Getrennt (731)</td><td>Verbunden, wenn das Kabel am Fahrzeug steckt.</td></tr>
+<tr><td>Fehler</td><td>Fehler (177) / Geprüft (179)</td><td>Rot bei einem Fehlercode.</td></tr>
+<tr><td>Ladeleistung</td><td>Leistungsmesser (900)</td><td>W, ab 1000 W in kW; grün beim Laden.</td></tr>
+<tr><td>Energie Ladevorgang</td><td>Energie (767)</td><td></td></tr>
+<tr><td>Max. Ladestrom</td><td>Obergrenze (766)</td><td></td></tr>
+<tr><td>Phasen</td><td>Stromnetz (971)</td><td></td></tr>
+<tr><td>RFID-Karte</td><td>RFID (843)</td><td></td></tr>
+<tr><td rowspan="4">Messwerte</td><td>Strom L1 / L2 / L3</td><td>Strom (901)</td><td></td></tr>
+<tr><td>Spannung L1 / L2 / L3</td><td>Spannung (902)</td><td></td></tr>
+<tr><td>Leistungsfaktor</td><td>Drehzahlmesser (770)</td><td></td></tr>
+<tr><td>Zählerstand</td><td>Zähler (773)</td><td></td></tr>
+<tr><td rowspan="7">Gerät</td><td>Produkt</td><td>Wallbox (874)</td><td></td></tr>
+<tr><td>Seriennummer</td><td>Info (108)</td><td></td></tr>
+<tr><td>Firmware</td><td>Software-Update (402)</td><td></td></tr>
+<tr><td>Max. Strom (Hardware)</td><td>Obergrenze (766)</td><td></td></tr>
+<tr><td>Phasenumschaltung über</td><td>Einstellungen (96)</td><td></td></tr>
+<tr><td>Failsafe-Strom</td><td>Schild (725)</td><td></td></tr>
+<tr><td>Failsafe-Timeout</td><td>Sanduhr (568)</td><td>„Aus“ bei 0.</td></tr>
 </table>
 <ul>
 <li>Werte, die die Wallbox bei dieser Abfrage nicht geliefert hat (z.&nbsp;B. die RFID-Karte ohne Freigabe), werden ausgeblendet.</li>
-<li>Die IDs der Gruppen und Zeilen werden aus der ID des Bausteins gebildet; mehrere Wallboxen mit je einem Baustein stören sich daher nicht.</li>
-<li>Die Zeilen haben zunächst kein Icon. Icon-Nummern lassen sich im Skript in der Konstante <code>ICON</code> eintragen.</li>
+<li>Die IDs der Kategorien, Gruppen und Zeilen werden aus der ID des Bausteins gebildet; mehrere Wallboxen mit je einem Baustein stören sich daher nicht.</li>
+<li>Die Icons stehen im Skript in der Konstante <code>ICON</code> (IconId der Gira-Icons; <code>0</code>: kein Icon) und lassen sich dort ändern.</li>
 <li><em>Multi-Statusanzeige: Ausgang</em> aktualisiert die Anzeige höchstens alle zehn Sekunden.</li>
 </ul>
 

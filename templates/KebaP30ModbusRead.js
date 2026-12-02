@@ -6,8 +6,8 @@
 // Die RFID-Karte (1500) ist nur lesbar, wenn das an der Wallbox zusätzlich freigegeben ist.
 // Liefert die Wallbox ein Register nicht (Modbus-Exception), bleibt dessen Ausgang unverändert.
 // Ist die Wallbox nicht erreichbar, melden "Fehler" und "Fehlermeldung" den Grund.
-// "multiStatus" fasst die Werte in Gruppen für eine Kachel Multi-Statusanzeige zusammen: Ausgang mit dem
-// Eingang des Bausteins "Multi-Statusanzeige: Ausgang" verbinden. Icon-Nummern in ICON nach Wunsch eintragen.
+// "multiStatus" fasst die Werte in Kategorien für eine Kachel Multi-Statusanzeige zusammen: Ausgang mit dem
+// Eingang des Bausteins "Multi-Statusanzeige: Ausgang" verbinden. Die Icons stehen in ICON (IconId der Gira-Icons, 0: kein Icon).
 //
 // @inputs 0
 // @params 3
@@ -42,8 +42,29 @@
 
 const UNIT_ID = 255;
 
-// Icons der Zeilen in der Multi-Statusanzeige (0: kein Icon)
-const ICON = { status: 0, power: 0, energy: 0, current: 0, voltage: 0, phases: 0, device: 0 };
+// Icons der Zeilen in der Multi-Statusanzeige (IconId der Gira-Icons, 0: kein Icon)
+const ICON = {
+  car: 880, // Elektroauto
+  connected: 732, // Verbunden
+  disconnected: 731, // Getrennt
+  error: 177, // Fehler
+  ok: 179, // Geprüft
+  power: 900, // Leistungsmesser
+  energy: 767, // Energie
+  upperLimit: 766, // Obergrenze
+  grid: 971, // Stromnetz
+  rfid: 843, // RFID
+  current: 901, // Strom
+  voltage: 902, // Spannung
+  gauge: 770, // Drehzahlmesser
+  meter: 773, // Zähler
+  wallbox: 874, // Wallbox
+  info: 108, // Info
+  firmware: 402, // Software-Update
+  settings: 96, // Einstellungen
+  shield: 725, // Schild
+  hourglass: 568, // Sanduhr
+};
 
 // Beim Start der Logik den Abfragetakt starten (KEBA empfiehlt mindestens 0,5 s, hier mindestens 1 s)
 if (node.trigger === 'startup') node.every(Math.max(interval, 1000), 'poll');
@@ -170,12 +191,13 @@ function formatProduct(v) {
     .join(', ');
 }
 
-// JSON für den Baustein "Multi-Statusanzeige: Ausgang": Ladevorgang, Messwerte und Gerät als drei Gruppen.
-// Werte, die die Wallbox nicht geliefert hat, werden ausgeblendet.
+// JSON für den Baustein "Multi-Statusanzeige: Ausgang": Ladevorgang, Messwerte und Gerät als drei Kategorien
+// (Schaltflächen in der App) mit je einer Gruppe. Werte, die die Wallbox nicht geliefert hat, werden ausgeblendet.
 function multiStatus(r) {
-  const groupsId = `keba-${node.id}`;
-  const group = (suffix, name, rows) => {
-    const groupId = `${groupsId}-${suffix}`;
+  const id = `keba-${node.id}`;
+  const category = (suffix, name, rows) => {
+    const categoryId = `${id}-${suffix}`;
+    const groupId = `${categoryId}-group`;
     const values = rows.map(([key, label, value, icon, color]) => ({
       id: `${groupId}-${key}`,
       name: label,
@@ -184,7 +206,7 @@ function multiStatus(r) {
       color,
       hide: value === undefined || value === '',
     }));
-    return { group: { id: groupId, name, values }, update: true };
+    return { id: categoryId, name, group: { id: groupId, name, values }, update: true };
   };
   const has = (v) => v !== undefined;
   const num = (v, digits, unit) => (has(v) ? `${v.toFixed(digits).replace('.', ',')} ${unit}` : undefined);
@@ -194,36 +216,38 @@ function multiStatus(r) {
       : undefined;
   const power = (w) => (has(w) ? (w >= 1000 ? num(w / 1000, 2, 'kW') : num(w, 0, 'W')) : undefined);
   const charging = r.chargingState === CHARGING_STATE[3];
+  const failed = has(r.errorCode) && r.errorCode !== 'Kein Fehler';
+  const plugged = r.cableState === CABLE_STATE[5] || r.cableState === CABLE_STATE[7]; // Kabel am Fahrzeug
 
   return {
-    groupsId,
-    groups: [
-      group('session', 'Ladevorgang', [
-        ['state', 'Ladezustand', r.chargingState, ICON.status,
+    id,
+    categories: [
+      category('session', 'Ladevorgang', [
+        ['state', 'Ladezustand', r.chargingState, ICON.car,
           charging ? 'green' : r.chargingState === CHARGING_STATE[4] ? 'red' : undefined],
-        ['cable', 'Kabel', r.cableState, ICON.status],
-        ['error', 'Fehler', r.errorCode, ICON.status, has(r.errorCode) && r.errorCode !== 'Kein Fehler' ? 'red' : undefined],
+        ['cable', 'Kabel', r.cableState, plugged ? ICON.connected : ICON.disconnected],
+        ['error', 'Fehler', r.errorCode, failed ? ICON.error : ICON.ok, failed ? 'red' : undefined],
         ['power', 'Ladeleistung', power(r.activePower_W), ICON.power, charging ? 'green' : undefined],
         ['energy', 'Energie Ladevorgang', num(r.sessionEnergy_kWh, 2, 'kWh'), ICON.energy],
-        ['max', 'Max. Ladestrom', num(r.maxCurrent_A, 1, 'A'), ICON.current],
-        ['phases', 'Phasen', r.phaseState, ICON.phases],
-        ['rfid', 'RFID-Karte', r.rfidCard, ICON.status],
+        ['max', 'Max. Ladestrom', num(r.maxCurrent_A, 1, 'A'), ICON.upperLimit],
+        ['phases', 'Phasen', r.phaseState, ICON.grid],
+        ['rfid', 'RFID-Karte', r.rfidCard, ICON.rfid],
       ]),
-      group('meter', 'Messwerte', [
+      category('meter', 'Messwerte', [
         ['current', 'Strom L1 / L2 / L3', three(r.currentL1_A, r.currentL2_A, r.currentL3_A, 1, 'A'), ICON.current],
         ['voltage', 'Spannung L1 / L2 / L3', three(r.voltageL1_V, r.voltageL2_V, r.voltageL3_V, 0, 'V'), ICON.voltage],
-        ['cosphi', 'Leistungsfaktor', has(r.powerFactor) ? r.powerFactor.toFixed(2).replace('.', ',') : undefined, ICON.power],
-        ['total', 'Zählerstand', num(r.totalEnergy_kWh, 1, 'kWh'), ICON.energy],
+        ['cosphi', 'Leistungsfaktor', has(r.powerFactor) ? r.powerFactor.toFixed(2).replace('.', ',') : undefined, ICON.gauge],
+        ['total', 'Zählerstand', num(r.totalEnergy_kWh, 1, 'kWh'), ICON.meter],
       ]),
-      group('device', 'Gerät', [
-        ['product', 'Produkt', r.product, ICON.device],
-        ['serial', 'Seriennummer', r.serialNumber, ICON.device],
-        ['firmware', 'Firmware', r.firmware, ICON.device],
-        ['hwmax', 'Max. Strom (Hardware)', num(r.maxHwCurrent_A, 0, 'A'), ICON.current],
-        ['phasesrc', 'Phasenumschaltung über', r.phaseSource, ICON.phases],
-        ['fscurrent', 'Failsafe-Strom', num(r.failsafeCurrent_A, 1, 'A'), ICON.current],
+      category('device', 'Gerät', [
+        ['product', 'Produkt', r.product, ICON.wallbox],
+        ['serial', 'Seriennummer', r.serialNumber, ICON.info],
+        ['firmware', 'Firmware', r.firmware, ICON.firmware],
+        ['hwmax', 'Max. Strom (Hardware)', num(r.maxHwCurrent_A, 0, 'A'), ICON.upperLimit],
+        ['phasesrc', 'Phasenumschaltung über', r.phaseSource, ICON.settings],
+        ['fscurrent', 'Failsafe-Strom', num(r.failsafeCurrent_A, 1, 'A'), ICON.shield],
         ['fstimeout', 'Failsafe-Timeout',
-          has(r.failsafeTimeout_s) ? (r.failsafeTimeout_s === 0 ? 'Aus' : `${r.failsafeTimeout_s} s`) : undefined, ICON.device],
+          has(r.failsafeTimeout_s) ? (r.failsafeTimeout_s === 0 ? 'Aus' : `${r.failsafeTimeout_s} s`) : undefined, ICON.hourglass],
       ]),
     ],
     update: true,
