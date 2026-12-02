@@ -6,10 +6,12 @@
 // Die RFID-Karte (1500) ist nur lesbar, wenn das an der Wallbox zusätzlich freigegeben ist.
 // Liefert die Wallbox ein Register nicht (Modbus-Exception), bleibt dessen Ausgang unverändert.
 // Ist die Wallbox nicht erreichbar, melden "Fehler" und "Fehlermeldung" den Grund.
+// "multiStatus" fasst die Werte in Gruppen für eine Kachel Multi-Statusanzeige zusammen: Ausgang mit dem
+// Eingang des Bausteins "Multi-Statusanzeige: Ausgang" verbinden. Icon-Nummern in ICON nach Wunsch eintragen.
 //
 // @inputs 0
 // @params 3
-// @outputs 23
+// @outputs 24
 // @param1 host: string = "192.168.1.30"
 // @param2 port: integer = 502 [1..65535]
 // @param3 interval: timespan = 30s
@@ -36,8 +38,12 @@
 // @output21 phaseState: string
 // @output22 failsafeCurrent_A: number
 // @output23 failsafeTimeout_s: integer
+// @output24 multiStatus: string
 
 const UNIT_ID = 255;
+
+// Icons der Zeilen in der Multi-Statusanzeige (0: kein Icon)
+const ICON = { status: 0, power: 0, energy: 0, current: 0, voltage: 0, phases: 0, device: 0 };
 
 // Beim Start der Logik den Abfragetakt starten (KEBA empfiehlt mindestens 0,5 s, hier mindestens 1 s)
 if (node.trigger === 'startup') node.every(Math.max(interval, 1000), 'poll');
@@ -112,6 +118,7 @@ try {
 } finally {
   conn.close();
 }
+result.multiStatus = JSON.stringify(multiStatus(result));
 return result;
 
 // Ein Register mit FC03 lesen (2 Wörter = UINT32). null bei einer Modbus-Exception der Wallbox.
@@ -161,6 +168,66 @@ function formatProduct(v) {
   ]
     .filter(Boolean)
     .join(', ');
+}
+
+// JSON für den Baustein "Multi-Statusanzeige: Ausgang": Ladevorgang, Messwerte und Gerät als drei Gruppen.
+// Werte, die die Wallbox nicht geliefert hat, werden ausgeblendet.
+function multiStatus(r) {
+  const groupsId = `keba-${node.id}`;
+  const group = (suffix, name, rows) => {
+    const groupId = `${groupsId}-${suffix}`;
+    const values = rows.map(([key, label, value, icon, color]) => ({
+      id: `${groupId}-${key}`,
+      name: label,
+      value: value ?? '',
+      icon,
+      color,
+      hide: value === undefined || value === '',
+    }));
+    return { group: { id: groupId, name, values }, update: true };
+  };
+  const has = (v) => v !== undefined;
+  const num = (v, digits, unit) => (has(v) ? `${v.toFixed(digits).replace('.', ',')} ${unit}` : undefined);
+  const three = (a, b, c, digits, unit) =>
+    has(a) && has(b) && has(c)
+      ? `${[a, b, c].map((v) => v.toFixed(digits).replace('.', ',')).join(' / ')} ${unit}`
+      : undefined;
+  const power = (w) => (has(w) ? (w >= 1000 ? num(w / 1000, 2, 'kW') : num(w, 0, 'W')) : undefined);
+  const charging = r.chargingState === CHARGING_STATE[3];
+
+  return {
+    groupsId,
+    groups: [
+      group('session', 'Ladevorgang', [
+        ['state', 'Ladezustand', r.chargingState, ICON.status,
+          charging ? 'green' : r.chargingState === CHARGING_STATE[4] ? 'red' : undefined],
+        ['cable', 'Kabel', r.cableState, ICON.status],
+        ['error', 'Fehler', r.errorCode, ICON.status, has(r.errorCode) && r.errorCode !== 'Kein Fehler' ? 'red' : undefined],
+        ['power', 'Ladeleistung', power(r.activePower_W), ICON.power, charging ? 'green' : undefined],
+        ['energy', 'Energie Ladevorgang', num(r.sessionEnergy_kWh, 2, 'kWh'), ICON.energy],
+        ['max', 'Max. Ladestrom', num(r.maxCurrent_A, 1, 'A'), ICON.current],
+        ['phases', 'Phasen', r.phaseState, ICON.phases],
+        ['rfid', 'RFID-Karte', r.rfidCard, ICON.status],
+      ]),
+      group('meter', 'Messwerte', [
+        ['current', 'Strom L1 / L2 / L3', three(r.currentL1_A, r.currentL2_A, r.currentL3_A, 1, 'A'), ICON.current],
+        ['voltage', 'Spannung L1 / L2 / L3', three(r.voltageL1_V, r.voltageL2_V, r.voltageL3_V, 0, 'V'), ICON.voltage],
+        ['cosphi', 'Leistungsfaktor', has(r.powerFactor) ? r.powerFactor.toFixed(2).replace('.', ',') : undefined, ICON.power],
+        ['total', 'Zählerstand', num(r.totalEnergy_kWh, 1, 'kWh'), ICON.energy],
+      ]),
+      group('device', 'Gerät', [
+        ['product', 'Produkt', r.product, ICON.device],
+        ['serial', 'Seriennummer', r.serialNumber, ICON.device],
+        ['firmware', 'Firmware', r.firmware, ICON.device],
+        ['hwmax', 'Max. Strom (Hardware)', num(r.maxHwCurrent_A, 0, 'A'), ICON.current],
+        ['phasesrc', 'Phasenumschaltung über', r.phaseSource, ICON.phases],
+        ['fscurrent', 'Failsafe-Strom', num(r.failsafeCurrent_A, 1, 'A'), ICON.current],
+        ['fstimeout', 'Failsafe-Timeout',
+          has(r.failsafeTimeout_s) ? (r.failsafeTimeout_s === 0 ? 'Aus' : `${r.failsafeTimeout_s} s`) : undefined, ICON.device],
+      ]),
+    ],
+    update: true,
+  };
 }
 
 function round(value, digits) {

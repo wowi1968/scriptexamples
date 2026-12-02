@@ -65,9 +65,28 @@ Ladezustand, Kabelzustand, Ströme, Spannungen, Leistung, Energie, Gerätedaten,
 <tr><td><code>phaseState</code></td><td>string</td><td>1552</td><td>Tatsächlicher Phasenzustand: Einphasig oder Dreiphasig.</td></tr>
 <tr><td><code>failsafeCurrent_A</code></td><td>number</td><td>1600</td><td>Failsafe-Strom in A.</td></tr>
 <tr><td><code>failsafeTimeout_s</code></td><td>integer</td><td>1602</td><td>Failsafe-Timeout in s (0 = deaktiviert).</td></tr>
+<tr><td><code>multiStatus</code></td><td>string</td><td>–</td><td>JSON-Text mit allen Werten in Gruppen für eine Kachel <em>Multi-Statusanzeige</em> (siehe unten).</td></tr>
 </table>
 
 <p>Unbekannte Codes werden als „Unbekannt (Wert)“ ausgegeben. Alle Ausgänge werden bei jeder Abfrage gesendet.</p>
+
+<h2>Multi-Statusanzeige</h2>
+<p>Der Ausgang <code>multiStatus</code> wird mit dem Eingang des Bausteins <em>Multi-Statusanzeige: Ausgang</em> verbunden; dieser leitet den
+JSON-Text an den Visualisierungs-Datenpunkt einer Kachel <em>Multi-Statusanzeige</em> der Gira Smart Home App weiter. Die Werte erscheinen
+formatiert, mit Einheit, in drei Gruppen:</p>
+<table>
+<tr><th>Gruppe</th><th>Zeilen</th></tr>
+<tr><td>Ladevorgang</td><td>Ladezustand (grün beim Laden, rot bei Fehler), Kabel, Fehler (rot bei einem Fehlercode), Ladeleistung (W bzw. kW),
+Energie Ladevorgang, Max. Ladestrom, Phasen, RFID-Karte</td></tr>
+<tr><td>Messwerte</td><td>Strom L1 / L2 / L3, Spannung L1 / L2 / L3, Leistungsfaktor, Zählerstand</td></tr>
+<tr><td>Gerät</td><td>Produkt, Seriennummer, Firmware, Max. Strom (Hardware), Phasenumschaltung über, Failsafe-Strom, Failsafe-Timeout</td></tr>
+</table>
+<ul>
+<li>Werte, die die Wallbox bei dieser Abfrage nicht geliefert hat (z.&nbsp;B. die RFID-Karte ohne Freigabe), werden ausgeblendet.</li>
+<li>Die IDs der Gruppen und Zeilen werden aus der ID des Bausteins gebildet; mehrere Wallboxen mit je einem Baustein stören sich daher nicht.</li>
+<li>Die Zeilen haben zunächst kein Icon. Icon-Nummern lassen sich im Skript in der Konstante <code>ICON</code> eintragen.</li>
+<li><em>Multi-Statusanzeige: Ausgang</em> aktualisiert die Anzeige höchstens alle zehn Sekunden.</li>
+</ul>
 
 <h2>Funktionsweise</h2>
 <ul>
