@@ -203,18 +203,30 @@ function changedOnly(values) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Multi-Statusanzeige: mehrere Gruppen, IDs aus node.id
+// Multi-Statusanzeige: eine Kategorie je Bereich, IDs aus node.id
 
 function statusJson(d, errorCode) {
-  const groupsId = `sungrow-${node.id}`;
-  const group = (key, name, values) => ({
-    group: { id: `${groupsId}-${key}`, name, values: values.map(([suffix, label, value, icon, color]) => ({ id: `${groupsId}-${key}-${suffix}`, name: label, value, icon, color, hide: false })) },
-    update: true,
-  });
+  const id = `sungrow-${node.id}`;
+  // Eine Kategorie (Schaltfläche) mit einer Gruppe; IDs fest aus Kategorie und Zeile abgeleitet.
+  const category = (key, name, values, badge = 0) => {
+    const result = {
+      id: `${id}-${key}`,
+      name,
+      group: {
+        id: `${id}-${key}-group`,
+        name,
+        values: values.map(([suffix, label, value, icon, color]) => ({ id: `${id}-${key}-${suffix}`, name: label, value, icon, color, hide: false })),
+      },
+      update: true,
+    };
+    if (badge) result.badge = { id: `${id}-${key}-badge`, count: badge };
+    return result;
+  };
 
-  const groups = [];
+  const categories = [];
   const stateValues = [];
   if (errorCode) stateValues.push(['comm', 'Verbindung', `Fehler ${errorCode}`, ICON.commError, 'red']);
+  const faultCount = d?.faultList?.length ?? 0;
   if (d) {
     const faultList = d.faultList ?? [];
     const faulty = faultList.length > 0 || isFaultState(d.runningState);
@@ -223,14 +235,14 @@ function statusJson(d, errorCode) {
     stateValues.push(['temp', 'Temperatur', `${number(d.insideTemperature, 1)} °C`, ICON.temperature]);
     stateValues.push(['freq', 'Netzfrequenz', `${number(d.gridFrequency, 1)} Hz`, ICON.frequency]);
 
-    groups.push(group('power', 'Leistung', [
+    categories.push(category('power', 'Leistung', [
       ['pv', 'PV', power(d.pvPower), ICON.pv, d.pvPower > 0 ? 'green' : undefined],
       ['load', 'Hausverbrauch', power(d.loadPower), ICON.load],
       ['grid', d.gridPower >= 0 ? 'Einspeisung' : 'Netzbezug', power(Math.abs(d.gridPower)), ICON.grid, d.gridPower < 0 ? 'red' : d.gridPower > 0 ? 'green' : undefined],
       ['battery', d.batteryPower >= 0 ? 'Batterie laden' : 'Batterie entladen', power(Math.abs(d.batteryPower)), ICON.battery, d.batteryPower > 0 ? 'green' : d.batteryPower < 0 ? 'blue' : undefined],
       ['soc', 'Ladezustand', `${number(d.batterySoc, 0)} %`, d.batterySoc < 10 ? ICON.socLow : ICON.soc, d.batterySoc < 10 ? 'red' : undefined],
     ]));
-    groups.push(group('battery', 'Batterie', [
+    categories.push(category('battery', 'Batterie', [
       ['soc', 'Ladezustand', `${number(d.batterySoc, 1)} %`, ICON.soc],
       ['soh', 'Gesundheitszustand', `${number(d.batterySoh, 1)} %`, ICON.soh],
       ['voltage', 'Spannung', `${number(d.batteryVoltage, 1)} V`, ICON.voltage],
@@ -238,25 +250,22 @@ function statusJson(d, errorCode) {
       ['charge', 'Geladen heute', `${number(d.dailyChargeEnergy, 1)} kWh`, ICON.energyIn],
       ['discharge', 'Entladen heute', `${number(d.dailyDischargeEnergy, 1)} kWh`, ICON.energyOut],
     ]));
-    groups.push(group('today', 'Energie heute', [
+    categories.push(category('today', 'Energie heute', [
       ['pv', 'PV-Ertrag', `${number(d.dailyPvEnergy, 1)} kWh`, ICON.pv],
       ['export', 'Einspeisung', `${number(d.dailyExportEnergy, 1)} kWh`, ICON.energyOut],
       ['import', 'Netzbezug', `${number(d.dailyImportEnergy, 1)} kWh`, ICON.energyIn],
       ['self', 'Eigenverbrauch', `${number(d.selfConsumption, 1)} %`, ICON.selfConsumption],
     ]));
-    groups.push(group('total', 'Energie gesamt', [
+    categories.push(category('total', 'Energie gesamt', [
       ['pv', 'PV-Ertrag', `${number(d.totalPvEnergy, 0)} kWh`, ICON.meter],
       ['export', 'Einspeisung', `${number(d.totalExportEnergy, 0)} kWh`, ICON.meter],
       ['import', 'Netzbezug', `${number(d.totalImportEnergy, 0)} kWh`, ICON.meter],
     ]));
   }
-  const stateGroup = group('state', 'Wechselrichter', stateValues);
-  const faultCount = d?.faultList?.length ?? 0;
-  if (faultCount) stateGroup.group.badge = { id: `${groupsId}-badge-state`, count: faultCount };
-  groups.unshift(stateGroup);
+  categories.unshift(category('state', 'Wechselrichter', stateValues, faultCount));
 
-  const result = { groupsId, groups, update: !!d };
-  if (faultCount) result.badge = { id: `${groupsId}-badge`, count: faultCount };
+  const result = { id, categories, update: !!d };
+  if (faultCount) result.badge = { id: `${id}-badge`, count: faultCount };
   return JSON.stringify(result);
 }
 
