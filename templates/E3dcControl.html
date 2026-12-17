@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E3/DC Hauskraftwerk steuern</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1f2328;--muted:#5b636d;--line:#d5d9de;--soft:#f3f5f7;--accent:#0b5c8f;--warn:#9a5b00;--warnbg:#fff6e5}
+@media(prefers-color-scheme:dark){:root{--bg:#16191d;--fg:#e4e7ea;--muted:#a3abb5;--line:#383e46;--soft:#20252b;--accent:#74bdea;--warn:#f0b959;--warnbg:#2d2517}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:60rem;margin:0 auto;padding:2rem 1.25rem 4rem}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 .5rem}
+h2{font-size:1.35rem;margin:2.5rem 0 .75rem;padding-top:1rem;border-top:1px solid var(--line)}
+h3{font-size:1.08rem;margin:1.75rem 0 .5rem}
+p,ul,ol{margin:.6rem 0;max-width:46rem}li{margin:.3rem 0}
+a{color:var(--accent)}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.92em;background:var(--soft);padding:.08em .3em;border-radius:3px;overflow-wrap:anywhere}
+.lead{color:var(--muted);font-size:1.08rem}
+nav ul{columns:2;list-style:none;padding:0}
+.scroll{overflow-x:auto;margin:.75rem 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-weight:600;white-space:nowrap}
+td code{overflow-wrap:normal;white-space:nowrap}
+.note{border-left:4px solid var(--accent);background:var(--soft);padding:.7rem 1rem;margin:1rem 0;max-width:46rem}
+.warn{border-color:var(--warn);background:var(--warnbg)}
+.note p{margin:.3rem 0}
+.icon svg{display:inline-block;vertical-align:middle}
+@media(max-width:40rem){nav ul{columns:1}}
+@media print{:root{color-scheme:light;--bg:#fff;--fg:#000;--soft:#f3f5f7;--line:#bbb;--muted:#444}nav{display:none}main{max-width:none;padding:0}tr,.note{break-inside:avoid}h2,h3{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>E3/DC Hauskraftwerk steuern</h1>
+<p class="lead">Anleitung zum Script <code>E3dcControl.js</code> für den Logikbaustein <em>JavaScript</em>. Es steuert Batterie, Einspeisung, Wechselrichter und eine Wallbox eines E3/DC Hauskraftwerks über Modbus TCP. Zum Anzeigen der Werte gibt es ein eigenes Script: <a href="E3dcRead.html">E3/DC Hauskraftwerk lesen</a>.</p>
+<nav aria-label="Inhalt"><ul><li><a href="#sicherheit">Vor dem Einsatz</a></li><li><a href="#voraussetzungen">Voraussetzungen</a></li><li><a href="#einrichten">Baustein einrichten</a></li><li><a href="#verhalten">So arbeitet das Script</a></li><li><a href="#funktionen">Funktionen</a></li><li><a href="#eingaenge">Eingänge</a></li><li><a href="#parameter">Parameter</a></li><li><a href="#ausgaenge">Ausgänge</a></li><li><a href="#hinweise">Offene Punkte</a></li><li><a href="#fehler">Fehler beheben</a></li></ul></nav>
+<section id="sicherheit"><h2>Vor dem Einsatz</h2><div class="note warn">
+<p><strong>Das Script greift in den Betrieb der Anlage ein.</strong> Es ist bisher nur mit einem simulierten Gerät getestet. Beobachten Sie die ersten Schaltvorgänge am E3/DC-Gerät.</p>
+<p>Wirk- und Blindleistung sind für Vorgaben des Netzbetreibers da. Ändern Sie diese Werte nur in Absprache mit der Elektrofachkraft.</p>
+<p>Reicht die PV-Leistung zum Laden nicht aus, lädt die Batterie aus dem Netz. Das kostet Strom.</p>
+</div></section>
+<section id="voraussetzungen"><h2>Voraussetzungen</h2>
+<p>Sie brauchen:</p>
+<ul>
+<li>Gira Project Assistant (GPA) 6.5 und Gira X1 mit Firmware 4.5 (jeweils Technology Preview) mit dem Logikbaustein <em>JavaScript</em>,</li>
+<li>ein Energiespeichersystem von E3/DC mit Modbus/TCP, möglichst mit aktueller Firmware,</li>
+<li>eine feste IP-Adresse für das E3/DC-Gerät. X1 und E3/DC müssen im selben Subnetz sein: Aus anderen Netzen nimmt das Gerät laut Hersteller keine Modbus-Verbindung an.</li>
+</ul>
+<h3>Modbus am E3/DC-Gerät einschalten</h3>
+<ol>
+<li>Öffnen Sie <strong>Hauptmenü &gt; Smart-Funktionen &gt; Smart Home &gt; Modbus</strong>.</li>
+<li>Schalten Sie Modbus ein.</li>
+<li>Wählen Sie als Protokoll <strong>E3DC</strong> (Simple-Mode), nicht SUN_SPEC.</li>
+<li>Prüfen Sie Gerät (üblich: 1) und Port (üblich: 502) und tippen Sie auf <strong>Übernehmen</strong>.</li>
+</ol>
+<div class="note"><p>Modbus ist unverschlüsselt und kennt kein Passwort. Jedes Gerät im selben Netz kann die Werte lesen und das System steuern.</p></div>
+<p>Nicht jede Funktion gibt es mit jeder Firmware:</p><div class="scroll"><table><thead><tr><th>Funktion</th><th>Register</th><th>Firmware ab</th></tr></thead><tbody><tr><td>Wallbox</td><td>40088 bis 40095</td><td>keine Angabe</td></tr><tr><td>Einspeisebegrenzung</td><td>40186</td><td>2025_06</td></tr><tr><td>Blindleistung in var oder als cos(φ)</td><td>40189, 40190</td><td>2025_404</td></tr><tr><td>Blindleistung in %</td><td>40191</td><td>2025_06</td></tr><tr><td>Wirkleistung und Rückfallwerte</td><td>40192 bis 40196</td><td>2025_06</td></tr><tr><td>Batterie in W</td><td>40197, 40199</td><td>2025_40</td></tr><tr><td>Betriebsmodus</td><td>40200, 40201</td><td>2025_43</td></tr><tr><td>Batterie in %</td><td>40210</td><td>2026_04</td></tr></tbody></table></div></section>
+<section id="einrichten"><h2>Baustein einrichten</h2><p>Richten Sie zuerst das <a href="E3dcRead.html">Script zum Lesen</a> ein und vergleichen Sie dessen Leistungen mit der Anzeige am Gerät. Erst wenn die Werte stimmen, ist die Einstellung <code>lowWordFirst</code> für Ihr Gerät richtig.</p><ol>
+<li>Ziehen Sie einen Baustein <em>JavaScript</em> auf das Logikblatt.</li>
+<li>Öffnen Sie <code>E3dcControl.js</code> in einem Texteditor, kopieren Sie den ganzen Inhalt in den Parameter <em>Skript</em>. Eingänge, Parameter und Ausgänge entstehen aus dem Kopf des Scripts.</li>
+<li>Tragen Sie unter <code>host</code> die IP-Adresse des E3/DC-Geräts ein. Weichen Port oder Gerätenummer von 502 und 1 ab, passen Sie <code>port</code> und <code>unitId</code> an.</li>
+<li>Übernehmen Sie <code>lowWordFirst</code> aus dem Script zum Lesen.</li>
+<li>Verbinden Sie nur die Eingänge, die Sie brauchen. Was nicht verbunden ist, schreibt das Script nie.</li>
+<li>Nehmen Sie das Projekt in Betrieb. <code>errorCode</code> muss nach dem Start 0 sein; geschrieben wird dabei noch nichts.</li></ol></section>
+<section id="verhalten"><h2>So arbeitet das Script</h2><ul>
+<li><strong>Neue Werte</strong> schreibt das Script sofort. Danach liest es die Einstellungen zurück.</li>
+<li><strong>Vorgaben mit einem Eingang …On</strong> (Batterie, Einspeisung, Wirk- und Blindleistung) wirken nur, solange dieser Eingang <code>true</code> ist. Das Script wiederholt sie im Abstand von <code>repeat</code>.</li>
+<li><strong>Fällt die Verbindung oder die Logik aus</strong>, fehlt die Wiederholung. Batterie und Einspeisung kehren dann nach 30 Sekunden zum normalen Regelbetrieb zurück; für Wirk- und Blindleistung gilt nach der eingestellten Zeit der Rückfallwert.</li>
+<li><strong>Nach einem Neustart der Logik</strong> schreibt das Script erst wieder, wenn Eingänge neue Werte erhalten. Soll eine Vorgabe weiterlaufen, muss <code>…On</code> erneut gesendet werden.</li>
+<li><strong>Lehnt das Gerät eine Vorgabe ab</strong>, schreibt das Script die anderen trotzdem.</li>
+</ul></section>
+<section id="funktionen"><h2>Funktionen</h2><h3>Batterie laden und entladen</h3>
+<ol>
+<li>Senden Sie die Leistung an <code>batteryPower</code>, z. B. <code>3000</code> zum Laden oder <code>-3000</code> zum Entladen mit 3 kW.</li>
+<li>Senden Sie <code>true</code> an <code>batteryOn</code>.</li>
+<li>Senden Sie <code>false</code> an <code>batteryOn</code>, um die Fernsteuerung sofort zu beenden.</li>
+</ol>
+<p><code>batteryPower</code> = 0 bei eingeschalteter Fernsteuerung heißt: weder laden noch entladen. Das ist nicht dasselbe wie <code>batteryOn</code> = <code>false</code>. Das Gerät verringert die Leistung selbst, z. B. wenn die Batterie voll, leer oder zu warm ist.</p>
+<h3>Einspeisung begrenzen</h3>
+<p>Senden Sie die Grenze an <code>feedInLimit</code> und <code>true</code> an <code>feedInLimitOn</code>. Mit <code>0</code> speist die Anlage nicht ein. Nach dem Ausschalten gilt die Grenze noch bis zu 30 Sekunden.</p>
+<h3>Wirkleistung begrenzen</h3>
+<p>Senden Sie den Prozentwert an <code>activeLimit</code> und <code>true</code> an <code>activeLimitOn</code>. Nach dem Ausschalten gilt nach <code>activeTimeout</code> der Rückfallwert <code>activeFallback</code>.</p>
+<div class="note"><p><code>repeat</code> muss kürzer sein als <code>activeTimeout</code> und <code>reactiveTimeout</code>. Mit der Zeit 0 gibt es keinen Rückfall: Die letzte Vorgabe bleibt auch nach dem Ausschalten oder einem Ausfall bestehen.</p></div>
+<h3>Blindleistung vorgeben</h3>
+<p>Wählen Sie die Einheit mit dem Parameter <code>reactiveMode</code>, senden Sie den Wert an <code>reactivePower</code> und <code>true</code> an <code>reactiveOn</code>.</p><div class="scroll"><table><thead><tr><th><code>reactiveMode</code></th><th>Einheit</th><th>Werte für <code>reactivePower</code></th></tr></thead><tbody><tr><td>1</td><td>var</td><td>bis ±50 % der Nenn-Scheinleistung des Wechselrichters</td></tr><tr><td>2</td><td>cos(φ)</td><td>0,4 bis 1 induktiv, −0,4 bis −1 kapazitiv</td></tr><tr><td>3</td><td>%</td><td>−100 bis 100 % der Nenn-Scheinleistung</td></tr></tbody></table></div><h3>Wallbox steuern</h3>
+<p>Wählen Sie die Nummer mit dem Parameter <code>wallbox</code>. Das Script ändert nur die Einstellung, deren Eingang einen neuen Wert erhält. Für mehrere Wallboxen verwenden Sie je einen Baustein. Welche Wallbox welche Nummer hat, hängt von der Konfiguration am E3/DC-Gerät ab; das Script zum Lesen zeigt die vorhandenen Nummern.</p></section>
+<section id="eingaenge"><h2>Eingänge</h2><p>Werte außerhalb des Bereichs setzt der Baustein auf die Grenze.</p><div class="scroll"><table><thead><tr><th>Nr.</th><th>Name</th><th>Typ</th><th>Standard</th><th>Bereich</th><th>Bedeutung</th></tr></thead><tbody><tr><td>1</td><td><code>batteryPower</code></td><td>Zahl</td><td>0</td><td>-100000 bis 100000</td><td>Leistung der Batterie: positiv lädt, negativ entlädt, 0 weder noch. In W, mit <code>batteryInPercent</code> in % (−100 bis 100).</td></tr><tr><td>2</td><td><code>batteryOn</code></td><td>Binär</td><td>false</td><td>–</td><td>Fernsteuerung der Batterie ein oder aus.</td></tr><tr><td>3</td><td><code>feedInLimit</code></td><td>Zahl</td><td>0</td><td>0 bis 1000000</td><td>Größte Einspeiseleistung ins Netz in W.</td></tr><tr><td>4</td><td><code>feedInLimitOn</code></td><td>Binär</td><td>false</td><td>–</td><td>Einspeisebegrenzung ein oder aus.</td></tr><tr><td>5</td><td><code>activeLimit</code></td><td>Zahl</td><td>100</td><td>0 bis 100</td><td>Wirkleistung des Wechselrichters in %. Berücksichtigt den Hausverbrauch nicht.</td></tr><tr><td>6</td><td><code>activeLimitOn</code></td><td>Binär</td><td>false</td><td>–</td><td>Wirkleistungsbegrenzung ein oder aus.</td></tr><tr><td>7</td><td><code>activeFallback</code></td><td>Zahl</td><td>100</td><td>0 bis 100</td><td>Rückfallwert der Wirkleistung in %.</td></tr><tr><td>8</td><td><code>activeTimeout</code></td><td>Ganzzahl</td><td>30</td><td>0 bis 65535</td><td>Zeit bis zum Rückfallwert in s; 0: kein Rückfall.</td></tr><tr><td>9</td><td><code>reactivePower</code></td><td>Zahl</td><td>0</td><td>-32768 bis 32767</td><td>Blindleistung, Einheit je nach <code>reactiveMode</code>.</td></tr><tr><td>10</td><td><code>reactiveOn</code></td><td>Binär</td><td>false</td><td>–</td><td>Vorgabe der Blindleistung ein oder aus.</td></tr><tr><td>11</td><td><code>reactiveFallback</code></td><td>Zahl</td><td>100</td><td>0 bis 100</td><td>Rückfallwert der Blindleistung in %.</td></tr><tr><td>12</td><td><code>reactiveTimeout</code></td><td>Ganzzahl</td><td>30</td><td>0 bis 65535</td><td>Zeit bis zum Rückfallwert in s; 0: kein Rückfall.</td></tr><tr><td>13</td><td><code>inverterMode</code></td><td>Ganzzahl</td><td>0</td><td>0 bis 10</td><td>0 normal, 10 Leerlauf zum Energiesparen. Andere Werte ergeben Fehler 22.</td></tr><tr><td>14</td><td><code>wallboxSolar</code></td><td>Binär</td><td>true</td><td>–</td><td><code>true</code> Solarbetrieb, <code>false</code> Mischbetrieb.</td></tr><tr><td>15</td><td><code>wallboxStop</code></td><td>Binär</td><td>false</td><td>–</td><td><code>true</code> bricht das Laden ab, <code>false</code> gibt es frei.</td></tr><tr><td>16</td><td><code>wallboxOnePhase</code></td><td>Binär</td><td>false</td><td>–</td><td><code>true</code> eine Phase, <code>false</code> drei Phasen.</td></tr><tr><td>17</td><td><code>refresh</code></td><td>Binär</td><td>false</td><td>–</td><td><code>true</code> liest die Einstellungen zurück.</td></tr></tbody></table></div></section>
+<section id="parameter"><h2>Parameter</h2><div class="scroll"><table><thead><tr><th>Nr.</th><th>Name</th><th>Typ</th><th>Standard</th><th>Bereich</th><th>Bedeutung</th></tr></thead><tbody><tr><td>1</td><td><code>host</code></td><td>Text</td><td>192.168.1.40</td><td>–</td><td>IP-Adresse oder Name des E3/DC-Geräts.</td></tr><tr><td>2</td><td><code>port</code></td><td>Ganzzahl</td><td>502</td><td>1 bis 65535</td><td>TCP-Port, wie am Gerät eingestellt.</td></tr><tr><td>3</td><td><code>unitId</code></td><td>Ganzzahl</td><td>1</td><td>0 bis 255</td><td>Gerätenummer, wie am Gerät eingestellt.</td></tr><tr><td>4</td><td><code>repeat</code></td><td>Zeitspanne</td><td>10s</td><td>–</td><td>Abstand, in dem eingeschaltete Vorgaben wiederholt werden; begrenzt auf 1 bis 25 Sekunden.</td></tr><tr><td>5</td><td><code>wallbox</code></td><td>Ganzzahl</td><td>0</td><td>0 bis 7</td><td>Nummer der Wallbox, die der Baustein steuert.</td></tr><tr><td>6</td><td><code>batteryInPercent</code></td><td>Binär</td><td>false</td><td>–</td><td><code>batteryPower</code> ist in % statt in W.</td></tr><tr><td>7</td><td><code>reactiveMode</code></td><td>Ganzzahl</td><td>1</td><td>1 bis 3</td><td>Einheit der Blindleistung: 1 var, 2 cos(φ), 3 %.</td></tr><tr><td>8</td><td><code>lowWordFirst</code></td><td>Binär</td><td>true</td><td>–</td><td>Reihenfolge der zwei Register eines 32-Bit-Werts. Muss denselben Wert haben wie im Script zum Lesen.</td></tr><tr><td>9</td><td><code>writeMultiple</code></td><td>Binär</td><td>false</td><td>–</td><td><code>true</code> schreibt 32-Bit-Werte in einem Schritt (Funktion 10H), siehe <a href="#hinweise">Offene Punkte</a>.</td></tr></tbody></table></div></section>
+<section id="ausgaenge"><h2>Ausgänge</h2><p>Die zurückgelesenen Werte aktualisieren sich beim Start, nach jedem neuen Wert an einem Eingang und bei <code>refresh</code>, nicht laufend. Kennt das Gerät ein Register nicht, bleibt der Ausgang ohne Wert.</p><div class="scroll"><table><thead><tr><th>Nr.</th><th>Name</th><th>Typ</th><th>Bedeutung</th></tr></thead><tbody><tr><td>1</td><td><code>errorCode</code></td><td>Ganzzahl</td><td>Fehler-Code, siehe <a href="#fehler">Fehler beheben</a>.</td></tr><tr><td>2</td><td><code>remoteActive</code></td><td>Binär</td><td>Mindestens eine Vorgabe ist eingeschaltet und wird wiederholt.</td></tr><tr><td>3</td><td><code>feedInLimitActual</code></td><td>Ganzzahl</td><td>Zuletzt geschriebene Einspeisegrenze in W. Das Gerät gibt den geschriebenen Wert zurück, nicht die aktuelle Regelgrenze.</td></tr><tr><td>4</td><td><code>activeTimeoutActual</code></td><td>Ganzzahl</td><td>Zeit bis zum Rückfallwert der Wirkleistung in s.</td></tr><tr><td>5</td><td><code>reactiveTimeoutActual</code></td><td>Ganzzahl</td><td>Zeit bis zum Rückfallwert der Blindleistung in s.</td></tr><tr><td>6</td><td><code>batteryRemoteOffActual</code></td><td>Binär</td><td>Die Fernsteuerung der Batterie ist am Gerät deaktiviert.</td></tr><tr><td>7</td><td><code>inverterModeSet</code></td><td>Ganzzahl</td><td>Eingestellter Betriebsmodus.</td></tr><tr><td>8</td><td><code>inverterModeActual</code></td><td>Ganzzahl</td><td>Tatsächlicher Betriebsmodus: 0 INIT, 10 Leerlauf zum Energiesparen.</td></tr><tr><td>9</td><td><code>wallboxAvailable</code></td><td>Binär</td><td>Die Wallbox ist vorhanden und verfügbar.</td></tr><tr><td>10</td><td><code>wallboxSolarActual</code></td><td>Binär</td><td>Solarbetrieb ist aktiv.</td></tr><tr><td>11</td><td><code>wallboxStopActual</code></td><td>Binär</td><td>Das Laden ist abgebrochen.</td></tr><tr><td>12</td><td><code>wallboxOnePhaseActual</code></td><td>Binär</td><td>Eine Phase ist aktiv.</td></tr><tr><td>13</td><td><code>wallboxCharging</code></td><td>Binär</td><td>Das Auto lädt.</td></tr><tr><td>14</td><td><code>wallboxPlugged</code></td><td>Binär</td><td>Der Typ-2-Stecker ist gesteckt.</td></tr></tbody></table></div></section>
+<section id="hinweise"><h2>Offene Punkte</h2><p>An drei Stellen ist die Anleitung von E3/DC (V2.90) unklar. Prüfen Sie sie an Ihrem Gerät:</p>
+<ul>
+<li><strong>Reihenfolge der Register:</strong> Die Rechenbeispiele in Kapitel 4.3 widersprechen sich. Mit falschem <code>lowWordFirst</code> schreibt das Script falsche Leistungen.</li>
+<li><strong>Wallbox:</strong> Die Anleitung verlangt zum Umschalten die Funktion 05H, nennt aber keine Adresse für die einzelnen Bits. Das Script liest deshalb das ganze Register, ändert das Bit und schreibt es mit Funktion 06H zurück. Prüfen Sie an <code>wallboxSolarActual</code>, <code>wallboxStopActual</code> und <code>wallboxOnePhaseActual</code>, ob die Wallbox die Änderung übernimmt. Sendet das Gerät den neuen Zustand verzögert, lesen Sie mit <code>refresh</code> nach.</li>
+<li><strong>32-Bit-Werte:</strong> Dokumentiert ist nur die Funktion 06H für einzelne Register. Batterieleistung und Einspeisegrenze schreibt das Script deshalb in zwei Schritten; dazwischen kann kurz ein falscher Wert anliegen. Unterstützt Ihr Gerät die Funktion 10H, vermeidet <code>writeMultiple</code> = <code>true</code> das. Meldet <code>errorCode</code> dann 1, stellen Sie den Parameter zurück.</li>
+</ul></section>
+<section id="fehler"><h2>Fehler beheben</h2><p>Der Ausgang <code>errorCode</code> meldet Fehler der Verbindung und des Geräts:</p><div class="scroll"><table><thead><tr><th>Code</th><th>Bedeutung</th><th>Abhilfe</th></tr></thead><tbody><tr><td>0</td><td>Alles in Ordnung.</td><td>–</td></tr><tr><td>1</td><td>Das Gerät kennt die Modbus-Funktion nicht.</td><td>Stellen Sie <code>writeMultiple</code> auf <code>false</code>.</td></tr><tr><td>2</td><td>Das Gerät kennt das Register nicht.</td><td>Die Firmware ist vermutlich zu alt für diese Funktion, siehe <a href="#voraussetzungen">Voraussetzungen</a>.</td></tr><tr><td>3</td><td>Das Gerät lehnt den Wert ab.</td><td>Prüfen Sie den zuletzt gesendeten Wert.</td></tr><tr><td>4</td><td>Das Gerät antwortet nicht.</td><td>Prüfen Sie <code>unitId</code> und ob andere Systeme das Gerät gleichzeitig stark abfragen (höchstens 10 Abfragen je Sekunde).</td></tr><tr><td>5</td><td>Ungültige Antwort oder abgebrochene Verbindung.</td><td>Tritt es dauerhaft auf, prüfen Sie Netzwerk und Port.</td></tr><tr><td>11</td><td>Das Gerät meldet einen anderen Fehler.</td><td>Prüfen Sie den Zustand des Geräts.</td></tr><tr><td>12</td><td>Keine Verbindung.</td><td>Prüfen Sie IP-Adresse, Port, Subnetz und ob Modbus eingeschaltet ist.</td></tr><tr><td>13</td><td>Zeitüberschreitung beim Verbinden.</td><td>Wie bei 12.</td></tr><tr><td>20</td><td>Kein E3/DC Simple-Mode: Das Erkennungsregister 40001 enthält nicht 0xE3DC.</td><td>Stellen Sie am Gerät das Protokoll E3DC ein und prüfen Sie die IP-Adresse.</td></tr><tr><td>21</td><td>Die gewählte Wallbox ist nicht vorhanden.</td><td>Prüfen Sie den Parameter <code>wallbox</code>.</td></tr><tr><td>22</td><td>Ungültiger Wert an <code>inverterMode</code> oder <code>reactivePower</code>.</td><td><code>inverterMode</code>: nur 0 oder 10. <code>reactivePower</code> als cos(φ): Betrag 0,4 bis 1.</td></tr></tbody></table></div><p>Davon unabhängig melden die Ausgänge <em>Fehler</em> und <em>Fehlermeldung</em> des Bausteins Fehler im Script selbst.</p></section>
+</main>
+</body>
+</html>
