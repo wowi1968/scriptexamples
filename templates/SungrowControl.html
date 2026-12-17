@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sungrow Hybridwechselrichter steuern</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1f2328;--muted:#5b636d;--line:#d5d9de;--soft:#f3f5f7;--accent:#0b5c8f;--warn:#9a5b00;--warnbg:#fff6e5}
+@media(prefers-color-scheme:dark){:root{--bg:#16191d;--fg:#e4e7ea;--muted:#a3abb5;--line:#383e46;--soft:#20252b;--accent:#74bdea;--warn:#f0b959;--warnbg:#2d2517}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:60rem;margin:0 auto;padding:2rem 1.25rem 4rem}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 .5rem}
+h2{font-size:1.35rem;margin:2.5rem 0 .75rem;padding-top:1rem;border-top:1px solid var(--line)}
+h3{font-size:1.08rem;margin:1.75rem 0 .5rem}
+p,ul,ol{margin:.6rem 0;max-width:46rem}li{margin:.3rem 0}
+a{color:var(--accent)}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.92em;background:var(--soft);padding:.08em .3em;border-radius:3px;overflow-wrap:anywhere}
+.lead{color:var(--muted);font-size:1.08rem}
+nav ul{columns:2;list-style:none;padding:0}
+.scroll{overflow-x:auto;margin:.75rem 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-weight:600;white-space:nowrap}
+td code{overflow-wrap:normal;white-space:nowrap}
+.note{border-left:4px solid var(--accent);background:var(--soft);padding:.7rem 1rem;margin:1rem 0;max-width:46rem}
+.warn{border-color:var(--warn);background:var(--warnbg)}
+.note p{margin:.3rem 0}
+.icon svg{display:inline-block;vertical-align:middle}
+@media(max-width:40rem){nav ul{columns:1}}
+@media print{:root{color-scheme:light;--bg:#fff;--fg:#000;--soft:#f3f5f7;--line:#bbb;--muted:#444}nav{display:none}main{max-width:none;padding:0}tr,.note{break-inside:avoid}h2,h3{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>Sungrow Hybridwechselrichter steuern</h1>
+<p class="lead">Anleitung zum Script <code>SungrowControl.js</code> für den Logikbaustein <em>JavaScript</em>. Es steuert Batterie, Einspeisung und Betrieb eines Sungrow-Hybridwechselrichters der SH-Serie über Modbus TCP. Zum Anzeigen der Werte gibt es ein eigenes Script: <a href="SungrowRead.html">Sungrow Hybridwechselrichter lesen</a>.</p>
+<nav aria-label="Inhalt"><ul><li><a href="#sicherheit">Vor dem Einsatz</a></li><li><a href="#voraussetzungen">Voraussetzungen</a></li><li><a href="#einrichten">Baustein einrichten</a></li><li><a href="#verhalten">So arbeitet das Script</a></li><li><a href="#funktionen">Funktionen</a></li><li><a href="#eingaenge">Eingänge</a></li><li><a href="#parameter">Parameter</a></li><li><a href="#ausgaenge">Ausgänge</a></li><li><a href="#fehler">Fehler beheben</a></li></ul></nav>
+<section id="sicherheit"><h2>Vor dem Einsatz</h2><div class="note warn">
+<p><strong>Das Script greift in den Betrieb der Anlage ein.</strong> Es ist bisher nur mit einem simulierten Gerät getestet. Beobachten Sie die ersten Schaltvorgänge am Wechselrichter.</p>
+<p><strong>Es gibt keinen automatischen Rückfall.</strong> Das Script schreibt einen Wert einmal und setzt ihn nicht zurück, auch nicht, wenn die Logik oder die Verbindung ausfällt. Ein erzwungenes Laden oder Entladen müssen Sie selbst beenden.</p>
+<p>Lädt die Batterie mit mehr Leistung, als die PV-Anlage liefert, kommt der Rest aus dem Netz. Das kostet Strom.</p>
+<p>Ändern Sie eine vom Netzbetreiber verlangte Einspeisebegrenzung nur in Absprache mit der Elektrofachkraft.</p>
+</div></section>
+<section id="voraussetzungen"><h2>Voraussetzungen</h2>
+<p>Sie brauchen:</p>
+<ul>
+<li>Gira Project Assistant (GPA) 6.5 und Gira X1 mit Firmware 4.5 (jeweils Technology Preview) mit dem Logikbaustein <em>JavaScript</em>,</li>
+<li>einen Sungrow-Hybridwechselrichter der Serie SH-RS, SH-RT oder SH-T, der Modbus TCP anbietet: über seinen LAN-Anschluss oder ein WiNet-S-Modul mit aktueller Firmware,</li>
+<li>eine feste IP-Adresse für den Wechselrichter. Ab Werk bezieht er sie per DHCP; reservieren Sie sie am besten im Router.</li>
+</ul>
+<p>Laut Protokoll ist der Port 502. Als Gerätenummer ist 1 voreingestellt.</p>
+<div class="note"><p>Modbus TCP ist unverschlüsselt und kennt kein Passwort. Jedes Gerät im selben Netz kann die Werte lesen und den Wechselrichter steuern.</p></div>
+</section>
+<section id="einrichten"><h2>Baustein einrichten</h2><p>Richten Sie zuerst das <a href="SungrowRead.html">Script zum Lesen</a> ein. Liefert es richtige Werte, stimmen auch <code>host</code>, <code>port</code> und <code>unitId</code>.</p><ol>
+<li>Ziehen Sie einen Baustein <em>JavaScript</em> auf das Logikblatt.</li>
+<li>Öffnen Sie <code>SungrowControl.js</code> in einem Texteditor und kopieren Sie den ganzen Inhalt in den Parameter <em>Skript</em>. Eingänge, Parameter und Ausgänge entstehen aus dem Kopf des Scripts.</li>
+<li>Tragen Sie unter <code>host</code> die IP-Adresse des Wechselrichters ein. Weichen Port oder Gerätenummer von 502 und 1 ab, passen Sie <code>port</code> und <code>unitId</code> an.</li>
+<li>Verbinden Sie nur die Eingänge, die Sie brauchen. Was nicht verbunden ist, schreibt das Script nie.</li>
+<li>Nehmen Sie das Projekt in Betrieb. <code>errorCode</code> muss nach dem Start 0 sein, und die Ausgänge <code>…Actual</code> zeigen die Einstellungen des Wechselrichters. Geschrieben wird beim Start nichts.</li>
+</ol></section>
+<section id="verhalten"><h2>So arbeitet das Script</h2><ul>
+<li><strong>Jeder Wert an einem Eingang</strong> wird sofort geschrieben, auch wenn er sich nicht geändert hat. Senden Sie deshalb nicht häufiger als nötig.</li>
+<li><strong>Nach dem Schreiben</strong> liest das Script die Einstellungen zurück, ebenso beim Start der Logik und bei einem <code>true</code> an <code>refresh</code>.</li>
+<li><strong>Änderungen an anderer Stelle</strong>, z. B. in der App von Sungrow, sehen Sie erst nach dem nächsten Rücklesen.</li>
+<li><strong>Bei einem Fehler</strong> bricht das Script ab: Weitere gleichzeitig gesendete Werte werden nicht geschrieben, und die Ausgänge <code>…Actual</code> behalten ihren Wert. Das Script versucht es nicht von selbst erneut; senden Sie den Wert noch einmal.</li>
+</ul></section>
+<section id="funktionen"><h2>Funktionen</h2><h3>Batterie laden und entladen</h3>
+<p>Der Wechselrichter folgt <code>batteryPower</code> nur im Zwangsmodus. Am einfachsten schaltet das Script den Modus selbst um:</p>
+<ol>
+<li>Stellen Sie den Parameter <code>autoForced</code> auf <code>true</code>.</li>
+<li>Senden Sie die Leistung an <code>batteryPower</code>, z. B. <code>3000</code> zum Laden oder <code>-3000</code> zum Entladen mit 3 kW. Das Script schaltet in den Zwangsmodus.</li>
+<li>Senden Sie <code>0</code>, um zu stoppen. Das Script schaltet zurück auf Eigenverbrauch.</li>
+</ol>
+<p>Mit <code>autoForced</code> = <code>false</code> schalten Sie selbst um: zuerst <code>2</code> an <code>emsMode</code>, dann die Leistung an <code>batteryPower</code>. Zum Beenden senden Sie <code>0</code> an beide Eingänge. Bleibt <code>emsMode</code> auf 2, wird die Batterie weder geladen noch entladen.</p>
+<div class="note"><p>Das Script begrenzt die Leistung nicht auf das, was Ihr Gerät kann. Laut Protokoll sind es bei SH3.0RS bis SH6.0RS höchstens 5000 W, bei SH5.0RT bis SH10RT die Nennleistung des Batteriewandlers. Für diese RT-Modelle ist die Einheit im Protokoll nicht eindeutig (W oder %): Beginnen Sie mit einem kleinen Wert und vergleichen Sie mit <code>batteryPower</code> im Script zum Lesen.</p></div>
+<h3>Energiemanagement-Modus wählen</h3><div class="scroll"><table><thead><tr><th><code>emsMode</code></th><th>Modus</th><th>Wirkung</th></tr></thead><tbody><tr><td>0</td><td>Eigenverbrauch</td><td>Standard. Der Wechselrichter regelt selbst.</td></tr><tr><td>2</td><td>Zwangsmodus</td><td>Der Wechselrichter lädt oder entlädt nach <code>batteryPower</code>.</td></tr><tr><td>3</td><td>Externes EMS</td><td>Ein externes Energiemanagement steuert. Das Protokoll sieht dafür eine Heartbeat-Zeit vor (Standard 20 s); das Script wiederholt Befehle nicht. Für eine einfache Steuerung nehmen Sie den Zwangsmodus.</td></tr><tr><td>4</td><td>VPP</td><td>Ein virtuelles Kraftwerk steuert die Batterie.</td></tr></tbody></table></div><p>Der Wert 1 ist nicht vergeben: Das Script schreibt dann nichts, und der Ausgang <em>Fehlermeldung</em> nennt den Grund.</p>
+<h3>Ladegrenzen und Notstromreserve einstellen</h3>
+<p><code>minSoc</code> und <code>maxSoc</code> legen fest, wie weit die Batterie entladen und geladen wird. <code>backupSoc</code> hält eine Reserve für den Notstrom zurück.</p>
+<p><code>maxChargePower</code> und <code>maxDischargePower</code> begrenzen die Leistung der Batterie. Das Script schreibt sie in Schritten von 10 W.</p>
+<h3>Einspeisung begrenzen</h3>
+<ol>
+<li>Senden Sie die Grenze in W an <code>exportLimit</code>, z. B. <code>0</code> für keine Einspeisung.</li>
+<li>Senden Sie <code>true</code> an <code>exportLimitOn</code>.</li>
+<li>Senden Sie <code>false</code> an <code>exportLimitOn</code>, um die Begrenzung aufzuheben.</li>
+</ol>
+<p>Welche Grenzen zulässig sind, hängt vom Modell ab.</p>
+<h3>Wechselrichter starten und stoppen</h3>
+<p><code>false</code> an <code>run</code> stoppt den Wechselrichter, <code>true</code> startet ihn. Verbinden Sie den Eingang nur, wenn Sie das wirklich brauchen: Ein gestoppter Wechselrichter erzeugt keinen Strom, bis er wieder gestartet wird.</p></section>
+<section id="eingaenge"><h2>Eingänge</h2><p>Werte außerhalb des Bereichs setzt der Baustein auf die Grenze. Der Standard wird nicht geschrieben.</p><div class="scroll"><table><thead><tr><th>Nr.</th><th>Name</th><th>Typ</th><th>Standard</th><th>Bereich</th><th>Bedeutung</th></tr></thead><tbody><tr><td>1</td><td><code>emsMode</code></td><td>Ganzzahl</td><td>0</td><td>0 bis 4</td><td>Energiemanagement-Modus: 0, 2, 3 oder 4, siehe <a href="#funktionen">Funktionen</a>.</td></tr><tr><td>2</td><td><code>batteryPower</code></td><td>Zahl</td><td>0</td><td>–</td><td>Batterieleistung in W: positiv lädt, negativ entlädt, 0 stoppt. Wirkt nur im Zwangsmodus.</td></tr><tr><td>3</td><td><code>maxSoc</code></td><td>Zahl</td><td>100</td><td>50 bis 100</td><td>Obere Ladegrenze in %.</td></tr><tr><td>4</td><td><code>minSoc</code></td><td>Zahl</td><td>5</td><td>0 bis 50</td><td>Untere Entladegrenze in %.</td></tr><tr><td>5</td><td><code>backupSoc</code></td><td>Zahl</td><td>10</td><td>0 bis 100</td><td>Reserve für den Notstrom in %.</td></tr><tr><td>6</td><td><code>exportLimit</code></td><td>Zahl</td><td>0</td><td>0 bis 65535</td><td>Größte Einspeiseleistung in W. Wirkt nur mit <code>exportLimitOn</code>.</td></tr><tr><td>7</td><td><code>exportLimitOn</code></td><td>Binär</td><td>false</td><td>–</td><td>Einspeisebegrenzung ein oder aus.</td></tr><tr><td>8</td><td><code>maxChargePower</code></td><td>Zahl</td><td>5000</td><td>10 bis 10600</td><td>Größte Ladeleistung in W.</td></tr><tr><td>9</td><td><code>maxDischargePower</code></td><td>Zahl</td><td>5000</td><td>10 bis 10600</td><td>Größte Entladeleistung in W.</td></tr><tr><td>10</td><td><code>run</code></td><td>Binär</td><td>true</td><td>–</td><td><code>true</code> startet, <code>false</code> stoppt den Wechselrichter.</td></tr><tr><td>11</td><td><code>refresh</code></td><td>Binär</td><td>false</td><td>–</td><td><code>true</code> liest die Einstellungen zurück.</td></tr></tbody></table></div></section>
+<section id="parameter"><h2>Parameter</h2><div class="scroll"><table><thead><tr><th>Nr.</th><th>Name</th><th>Typ</th><th>Standard</th><th>Bereich</th><th>Bedeutung</th></tr></thead><tbody><tr><td>1</td><td><code>host</code></td><td>Text</td><td>192.168.1.30</td><td>–</td><td>IP-Adresse oder Name des Wechselrichters bzw. des WiNet-S-Moduls.</td></tr><tr><td>2</td><td><code>port</code></td><td>Ganzzahl</td><td>502</td><td>1 bis 65535</td><td>TCP-Port für Modbus.</td></tr><tr><td>3</td><td><code>unitId</code></td><td>Ganzzahl</td><td>1</td><td>0 bis 247</td><td>Gerätenummer (Unit-ID) des Wechselrichters.</td></tr><tr><td>4</td><td><code>autoForced</code></td><td>Binär</td><td>false</td><td>–</td><td><code>true</code>: <code>batteryPower</code> schaltet den Zwangsmodus selbst ein und bei 0 zurück auf Eigenverbrauch. Kommt gleichzeitig ein Wert an <code>emsMode</code>, gilt dieser.</td></tr></tbody></table></div></section>
+<section id="ausgaenge"><h2>Ausgänge</h2><p>Die Ausgänge zeigen die Einstellungen im Wechselrichter, nicht die Messwerte. In Klammern steht die Adresse aus dem Protokoll. Kennt das Gerät eine Einstellung nicht, bleibt der Ausgang unverändert.</p><div class="scroll"><table><thead><tr><th>Nr.</th><th>Name</th><th>Typ</th><th>Bedeutung</th></tr></thead><tbody><tr><td>1</td><td><code>emsModeActual</code></td><td>Ganzzahl</td><td>Energiemanagement-Modus (13050).</td></tr><tr><td>2</td><td><code>batteryPowerActual</code></td><td>Zahl</td><td>Vorgegebene Batterieleistung in W (13051, 13052): positiv laden, negativ entladen, 0 gestoppt.</td></tr><tr><td>3</td><td><code>maxSocActual</code></td><td>Zahl</td><td>Obere Ladegrenze in % (13058).</td></tr><tr><td>4</td><td><code>minSocActual</code></td><td>Zahl</td><td>Untere Entladegrenze in % (13059).</td></tr><tr><td>5</td><td><code>backupSocActual</code></td><td>Zahl</td><td>Reserve für den Notstrom in % (13100).</td></tr><tr><td>6</td><td><code>exportLimitActual</code></td><td>Zahl</td><td>Größte Einspeiseleistung in W (13074).</td></tr><tr><td>7</td><td><code>exportLimitOnActual</code></td><td>Binär</td><td>Einspeisebegrenzung ist eingeschaltet (13087).</td></tr><tr><td>8</td><td><code>maxChargePowerActual</code></td><td>Zahl</td><td>Größte Ladeleistung in W (33047).</td></tr><tr><td>9</td><td><code>maxDischargePowerActual</code></td><td>Zahl</td><td>Größte Entladeleistung in W (33048).</td></tr><tr><td>10</td><td><code>runActual</code></td><td>Binär</td><td><code>true</code>: Im Register steht der Startbefehl (13000). Den Betriebszustand liefert das Script zum Lesen.</td></tr><tr><td>11</td><td><code>errorCode</code></td><td>Ganzzahl</td><td>Fehler-Code, siehe <a href="#fehler">Fehler beheben</a>.</td></tr></tbody></table></div></section>
+<section id="fehler"><h2>Fehler beheben</h2><p>Der Ausgang <code>errorCode</code> meldet Fehler der Verbindung und des Geräts:</p><div class="scroll"><table><thead><tr><th>Code</th><th>Bedeutung</th><th>Abhilfe</th></tr></thead><tbody><tr><td>0</td><td>Alles in Ordnung.</td><td>–</td></tr><tr><td>1</td><td>Das Gerät kennt die Modbus-Funktion nicht.</td><td>Prüfen Sie, ob die IP-Adresse zum Wechselrichter gehört.</td></tr><tr><td>2</td><td>Das Gerät kennt das Register nicht.</td><td>Das Modell oder seine Firmware bietet diese Einstellung nicht an. Lassen Sie den Eingang unverbunden.</td></tr><tr><td>3</td><td>Das Gerät lehnt den Wert ab.</td><td>Der Wert ist für Ihr Modell nicht zulässig. Prüfen Sie den zuletzt gesendeten Wert.</td></tr><tr><td>4</td><td>Das Gerät antwortet nicht.</td><td>Prüfen Sie <code>unitId</code> und ob andere Systeme den Wechselrichter gleichzeitig abfragen.</td></tr><tr><td>5</td><td>Ungültige Antwort oder abgebrochene Verbindung.</td><td>Tritt es dauerhaft auf, prüfen Sie Netzwerk und Port.</td></tr><tr><td>11</td><td>Das Gerät meldet einen anderen Fehler.</td><td>Prüfen Sie den Zustand des Wechselrichters.</td></tr><tr><td>12</td><td>Keine Verbindung.</td><td>Prüfen Sie IP-Adresse, Port, Netzwerk und ob Modbus TCP eingeschaltet ist.</td></tr><tr><td>13</td><td>Zeitüberschreitung beim Verbinden (3 Sekunden).</td><td>Wie bei 12.</td></tr></tbody></table></div><p>Davon unabhängig melden die Ausgänge <em>Fehler</em> und <em>Fehlermeldung</em> des Bausteins Fehler im Script selbst.</p><h3>Der Wechselrichter reagiert nicht auf <code>batteryPower</code></h3><ul>
+<li><code>emsModeActual</code> muss 2 sein. Sonst stellen Sie <code>autoForced</code> auf <code>true</code> oder senden <code>2</code> an <code>emsMode</code>.</li>
+<li>Prüfen Sie, ob der Ladezustand die Grenzen <code>minSoc</code>, <code>maxSoc</code> oder <code>backupSoc</code> erreicht hat.</li>
+<li>Prüfen Sie <code>maxChargePowerActual</code> und <code>maxDischargePowerActual</code>.</li>
+</ul></section>
+</main>
+</body>
+</html>
